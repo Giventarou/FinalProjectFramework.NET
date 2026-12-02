@@ -8,21 +8,30 @@
 
 <h2 class="fw-bold mb-4" style="color: var(--navy-dark);">Laporan Keuangan</h2>
 
-<!-- Filter Tanggal -->
+<!-- Filter Periode & Tombol Export -->
 <div class="card shadow-sm border-0 mb-4">
     <div class="card-body">
         <form asp-action="Index" method="get" class="row g-3 align-items-end">
-            <div class="col-md-4">
-                <label class="form-label">Dari Tanggal</label>
-                <input type="date" name="startDate" value="@Model.StartDate.ToString("yyyy-MM-dd")" class="form-control" />
+            <div class="col-md-2">
+                <label class="form-label">Jenis Periode</label>
+                <select name="periodType" id="periodType" class="form-select" onchange="applyPeriodPreset()">
+                    <option value="Harian" selected="@(Model.PeriodType == "Harian")">Harian</option>
+                    <option value="Bulanan" selected="@(Model.PeriodType == "Bulanan")">Bulanan</option>
+                    <option value="Tahunan" selected="@(Model.PeriodType == "Tahunan")">Tahunan</option>
+                </select>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-3">
+                <label class="form-label">Dari Tanggal</label>
+                <input type="date" name="startDate" id="repStart" value="@Model.StartDate.ToString("yyyy-MM-dd")" class="form-control" />
+            </div>
+            <div class="col-md-3">
                 <label class="form-label">Sampai Tanggal</label>
-                <input type="date" name="endDate" value="@Model.EndDate.ToString("yyyy-MM-dd")" class="form-control" />
+                <input type="date" name="endDate" id="repEnd" value="@Model.EndDate.ToString("yyyy-MM-dd")" class="form-control" />
             </div>
             <div class="col-md-4 d-flex gap-2">
-                <button type="submit" class="btn btn-primary-custom flex-grow-1">Tampilkan Laporan</button>
-                <button type="button" onclick="window.print()" class="btn btn-outline-secondary">Cetak</button>
+                <button type="submit" class="btn btn-primary-custom flex-grow-1">Tampilkan</button>
+                <button type="button" onclick="exportReportCsv()" class="btn btn-success">Export CSV</button>
+                <button type="button" onclick="window.print()" class="btn btn-outline-secondary">Print</button>
             </div>
         </form>
     </div>
@@ -77,10 +86,11 @@
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-sm table-hover align-middle mb-0">
+                    <table id="reportTable" class="table table-sm table-hover align-middle mb-0">
                         <thead class="text-white" style="background-color: var(--navy-dark);">
                             <tr>
                                 <th class="ps-3">Tanggal</th>
+                                <th>Jenis</th>
                                 <th>Kategori</th>
                                 <th>Dompet</th>
                                 <th class="text-end pe-3">Nominal</th>
@@ -92,6 +102,7 @@
                                 bool isIncome = t.Type == "Pemasukan";
                                 <tr>
                                     <td class="ps-3">@t.TransactionDate.ToString("dd/MM/yyyy")</td>
+                                    <td>@t.Type</td>
                                     <td>@t.CategoryName</td>
                                     <td>@t.WalletName</td>
                                     <td class="text-end pe-3 fw-semibold @(isIncome ? "text-success" : "text-danger")">
@@ -110,6 +121,36 @@
 @section Scripts {
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
+        function applyPeriodPreset() {
+            const type = document.getElementById('periodType').value;
+            const today = new Date();
+            const fmt = d => d.toISOString().split('T')[0];
+            let start = new Date(today);
+
+            if (type === 'Bulanan') {
+                start = new Date(today.getFullYear(), today.getMonth(), 1);
+            } else if (type === 'Tahunan') {
+                start = new Date(today.getFullYear(), 0, 1);
+            }
+
+            document.getElementById('repStart').value = fmt(start);
+            document.getElementById('repEnd').value = fmt(today);
+        }
+
+        function exportReportCsv() {
+            const rows = document.querySelectorAll('#reportTable tr');
+            let csv = [];
+            rows.forEach(row => {
+                let cols = Array.from(row.querySelectorAll('th, td')).map(col => '"' + col.innerText.trim().replace(/"/g, '""') + '"');
+                csv.push(cols.join(','));
+            });
+            const blob = new Blob([csv.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'Laporan_Keuangan_' + document.getElementById('repStart').value + '.csv';
+            link.click();
+        }
+
         const labels = @Html.Raw(JsonSerializer.Serialize(Model.ExpenseByCategory.Select(x => x.CategoryName)));
         const values = @Html.Raw(JsonSerializer.Serialize(Model.ExpenseByCategory.Select(x => x.TotalAmount)));
 

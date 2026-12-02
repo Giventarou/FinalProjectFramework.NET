@@ -31,9 +31,13 @@ namespace DailyFinanceWeb.Models
 
         public string? Description { get; set; }
 
-        // Filter daftar transaksi
+        // Search & Filter daftar transaksi
+        public string? Keyword { get; set; }
+        public DateTime? StartDate { get; set; }
+        public DateTime? EndDate { get; set; }
         public string? FilterType { get; set; }
         public int? FilterWalletId { get; set; }
+        public int? FilterCategoryId { get; set; }
 
         // Dropdown & Daftar data
         public List<WalletItemViewModel> Wallets { get; set; } = new();

@@ -71,8 +71,61 @@
         </div>
     </div>
 
-    <!-- Tabel Riwayat Transaksi -->
+    <!-- Kolom Kanan: Search & Filter + Tabel Riwayat Transaksi -->
     <div class="col-lg-8">
+        <!-- Bar Search & Filter -->
+        <div class="card shadow-sm border-0 mb-3">
+            <div class="card-body py-3">
+                <form asp-action="Index" method="get" class="row g-2 align-items-end">
+                    <div class="col-md-4">
+                        <label class="form-label small mb-1">Cari Keterangan</label>
+                        <input type="text" name="keyword" value="@Model.Keyword" class="form-control form-control-sm" placeholder="Kata kunci..." />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small mb-1">Dari Tanggal</label>
+                        <input type="date" name="startDate" value="@(Model.StartDate?.ToString("yyyy-MM-dd"))" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small mb-1">Sampai Tanggal</label>
+                        <input type="date" name="endDate" value="@(Model.EndDate?.ToString("yyyy-MM-dd"))" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small mb-1">Jenis</label>
+                        <select name="filterType" class="form-select form-select-sm">
+                            <option value="">Semua Jenis</option>
+                            <option value="Pemasukan" selected="@(Model.FilterType == "Pemasukan")">Pemasukan</option>
+                            <option value="Pengeluaran" selected="@(Model.FilterType == "Pengeluaran")">Pengeluaran</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small mb-1">Dompet</label>
+                        <select name="filterWalletId" class="form-select form-select-sm">
+                            <option value="">Semua Dompet</option>
+                            @foreach (var w in Model.Wallets)
+                            {
+                                <option value="@w.Id" selected="@(Model.FilterWalletId == w.Id)">@w.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small mb-1">Kategori</label>
+                        <select name="filterCategoryId" class="form-select form-select-sm">
+                            <option value="">Semua Kategori</option>
+                            @foreach (var c in Model.Categories)
+                            {
+                                <option value="@c.Id" selected="@(Model.FilterCategoryId == c.Id)">@c.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-3 d-flex gap-1">
+                        <button type="submit" class="btn btn-sm btn-primary-custom flex-grow-1">Filter</button>
+                        <a asp-action="Index" class="btn btn-sm btn-outline-secondary">Reset</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Tabel Transaksi -->
         <div class="card shadow-sm border-0">
             <div class="card-body p-0">
                 <div class="table-responsive">
@@ -91,7 +144,7 @@
                             @if (!Model.Transactions.Any())
                             {
                                 <tr>
-                                    <td colspan="6" class="text-center text-muted py-4">Belum ada data transaksi.</td>
+                                    <td colspan="6" class="text-center text-muted py-4">Tidak ada data transaksi yang cocok.</td>
                                 </tr>
                             }
                             else
@@ -176,7 +229,6 @@
             document.getElementById('btnTxSubmit').innerText = 'Simpan';
         }
 
-        // Jalankan filter kategori saat halaman pertama dibuka
         filterCategoriesByType();
     </script>
 }

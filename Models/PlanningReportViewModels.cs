@@ -77,6 +77,7 @@ namespace DailyFinanceWeb.Models
 
     public class ReportPageViewModel
     {
+        public string PeriodType { get; set; } = "Bulanan"; // Harian, Bulanan, Tahunan
         public DateTime StartDate { get; set; } = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
         public DateTime EndDate { get; set; } = DateTime.Today;
         public decimal TotalIncome { get; set; }
