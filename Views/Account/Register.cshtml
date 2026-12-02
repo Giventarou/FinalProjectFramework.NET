@@ -1,0 +1,79 @@
+﻿@model DailyFinanceWeb.Models.RegisterViewModel
+@{
+    ViewData["Title"] = "Daftar Akun";
+}
+
+<div class="auth-card">
+    <h3 class="auth-title text-center">Daftar Akun Baru</h3>
+    <p class="text-muted text-center mb-4">Buat akun DailyFinance</p>
+
+    @if (ViewBag.Error != null)
+    {
+        <div class="alert alert-danger">@ViewBag.Error</div>
+    }
+
+    <form asp-action="Register" method="post">
+        <div class="mb-3">
+            <label asp-for="Name" class="form-label">Nama Lengkap</label>
+            <input asp-for="Name" class="form-control" placeholder="Contoh: Jefri Simbolon" />
+            <span asp-validation-for="Name" class="text-danger small"></span>
+        </div>
+
+        <div class="mb-3">
+            <label asp-for="Username" class="form-label">Username</label>
+            <input asp-for="Username" class="form-control" placeholder="Username unik" />
+            <span asp-validation-for="Username" class="text-danger small"></span>
+        </div>
+
+        <div class="mb-3">
+            <label asp-for="Password" class="form-label">Password</label>
+            <input asp-for="Password" type="password" class="form-control" placeholder="Minimal 6 karakter" />
+            <span asp-validation-for="Password" class="text-danger small"></span>
+        </div>
+
+        <div class="mb-3">
+            <label asp-for="ConfirmPassword" class="form-label">Konfirmasi Password</label>
+            <input asp-for="ConfirmPassword" type="password" class="form-control" placeholder="Ulangi password" />
+            <span asp-validation-for="ConfirmPassword" class="text-danger small"></span>
+        </div>
+
+        <div class="mb-3">
+            <label asp-for="Role" class="form-label">Daftar sebagai</label>
+            <select asp-for="Role" id="cmbRole" class="form-select">
+                <option value="User">User</option>
+                <option value="Admin">Admin</option>
+            </select>
+        </div>
+
+        <div class="mb-4 d-none" id="adminCodeGroup">
+            <label asp-for="AdminCode" class="form-label">Kode Admin</label>
+            <input asp-for="AdminCode" type="password" class="form-control" placeholder="Masukkan kode rahasia Admin" />
+        </div>
+
+        <div class="d-grid mb-3">
+            <button type="submit" class="btn btn-primary-custom py-2 fw-semibold">Daftar</button>
+        </div>
+
+        <div class="text-center small">
+            Sudah punya akun? <a asp-action="Login" class="text-decoration-none fw-semibold">Login</a>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <script>
+        const cmbRole = document.getElementById('cmbRole');
+        const adminCodeGroup = document.getElementById('adminCodeGroup');
+
+        function toggleAdminCode() {
+            if (cmbRole.value === 'Admin') {
+                adminCodeGroup.classList.remove('d-none');
+            } else {
+                adminCodeGroup.classList.add('d-none');
+            }
+        }
+
+        cmbRole.addEventListener('change', toggleAdminCode);
+        toggleAdminCode();
+    </script>
+}
