@@ -1,0 +1,142 @@
+﻿@model DailyFinanceWeb.Models.BudgetPageViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Anggaran Bulanan";
+    var idCulture = new CultureInfo("id-ID");
+}
+
+<h2 class="fw-bold mb-4" style="color: var(--navy-dark);">Anggaran Pengeluaran</h2>
+
+<div class="row g-4">
+    <!-- Form Atur Anggaran -->
+    <div class="col-lg-4">
+        <div class="card shadow-sm border-0">
+            <div class="card-header text-white fw-semibold" style="background-color: var(--navy-dark);">
+                <span id="budgetFormTitle">Atur Batas Anggaran</span>
+            </div>
+            <div class="card-body">
+                <form asp-action="Save" method="post">
+                    <input type="hidden" asp-for="Id" id="budgetId" />
+
+                    <div class="mb-3">
+                        <label asp-for="MonthYear" class="form-label">Bulan & Tahun</label>
+                        <input asp-for="MonthYear" id="budgetMonth" type="month" class="form-control" required />
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="CategoryId" class="form-label">Kategori Pengeluaran</label>
+                        <select asp-for="CategoryId" id="budgetCategory" class="form-select" required>
+                            @foreach (var c in Model.ExpenseCategories)
+                            {
+                                <option value="@c.Id">@c.Name</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="mb-4">
+                        <label asp-for="LimitAmount" class="form-label">Batas Maksimal (Rp)</label>
+                        <input asp-for="LimitAmount" id="budgetLimit" type="number" step="1000" min="1" class="form-control" placeholder="Contoh: 500000" required />
+                        <span asp-validation-for="LimitAmount" class="text-danger small"></span>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" id="btnBudgetSubmit" class="btn btn-primary-custom flex-grow-1">Simpan</button>
+                        <button type="button" onclick="resetBudgetForm()" class="btn btn-secondary">Bersihkan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Daftar Anggaran & Progress Bar -->
+    <div class="col-lg-8">
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="text-white" style="background-color: var(--navy-dark);">
+                            <tr>
+                                <th class="ps-3">Periode</th>
+                                <th>Kategori</th>
+                                <th class="text-end">Terpakai / Batas</th>
+                                <th style="width: 28%;">Progres</th>
+                                <th class="text-center pe-3">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!Model.Budgets.Any())
+                            {
+                                <tr>
+                                    <td colspan="5" class="text-center text-muted py-4">Belum ada anggaran yang diatur.</td>
+                                </tr>
+                            }
+                            else
+                            {
+                                foreach (var b in Model.Budgets)
+                                {
+                                    string barColor = b.Percentage > 100 ? "bg-danger" : (b.Percentage >= 80 ? "bg-warning text-dark" : "bg-success");
+                                    decimal barWidth = Math.Min(100, b.Percentage);
+                                    <tr>
+                                        <td class="ps-3">@b.MonthYear</td>
+                                        <td class="fw-semibold">@b.CategoryName</td>
+                                        <td class="text-end small">
+                                            <span class="fw-bold @(b.Percentage > 100 ? "text-danger" : "")">Rp @b.SpentAmount.ToString("N0", idCulture)</span>
+                                            <br /><span class="text-muted">dari Rp @b.LimitAmount.ToString("N0", idCulture)</span>
+                                        </td>
+                                        <td>
+                                            <div class="progress" style="height: 18px;">
+                                                <div class="progress-bar @barColor fw-semibold" style="width: @barWidth%">
+                                                    @b.Percentage%
+                                                </div>
+                                            </div>
+                                            @if (b.Percentage > 100)
+                                            {
+                                                <small class="text-danger fw-semibold">Melebihi batas!</small>
+                                            }
+                                            else if (b.Percentage >= 80)
+                                            {
+                                                <small class="text-warning-emphasis">Mendekati batas</small>
+                                            }
+                                        </td>
+                                        <td class="text-center pe-3">
+                                            <button type="button" class="btn btn-sm btn-outline-primary me-1"
+                                                    onclick="editBudget(@b.Id, '@b.MonthYear', @b.CategoryId, @b.LimitAmount)">
+                                                Ubah
+                                            </button>
+                                            <form asp-action="Delete" asp-route-id="@b.Id" method="post" class="d-inline">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger"
+                                                        onclick="return confirm('Hapus anggaran @b.CategoryName?');">
+                                                    Hapus
+                                                </button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function editBudget(id, monthYear, categoryId, limitAmount) {
+            document.getElementById('budgetFormTitle').innerText = 'Ubah Anggaran';
+            document.getElementById('budgetId').value = id;
+            document.getElementById('budgetMonth').value = monthYear;
+            document.getElementById('budgetCategory').value = categoryId;
+            document.getElementById('budgetLimit').value = limitAmount;
+            document.getElementById('btnBudgetSubmit').innerText = 'Update';
+        }
+
+        function resetBudgetForm() {
+            document.getElementById('budgetFormTitle').innerText = 'Atur Batas Anggaran';
+            document.getElementById('budgetId').value = 0;
+            document.getElementById('budgetLimit').value = '';
+            document.getElementById('btnBudgetSubmit').innerText = 'Simpan';
+        }
+    </script>
+}

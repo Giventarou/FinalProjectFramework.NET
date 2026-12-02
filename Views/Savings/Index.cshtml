@@ -1,0 +1,173 @@
+﻿@model DailyFinanceWeb.Models.SavingsPageViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Target Tabungan";
+    var idCulture = new CultureInfo("id-ID");
+}
+
+<h2 class="fw-bold mb-4" style="color: var(--navy-dark);">Target Tabungan</h2>
+
+<div class="row g-4">
+    <!-- Kolom Kiri: Form Target & Form Setoran -->
+    <div class="col-lg-4">
+        <!-- Form Tambah / Ubah Target -->
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header text-white fw-semibold" style="background-color: var(--navy-dark);">
+                <span id="goalFormTitle">Tambah Target Tabungan</span>
+            </div>
+            <div class="card-body">
+                <form asp-action="SaveGoal" method="post">
+                    <input type="hidden" asp-for="Id" id="goalId" />
+
+                    <div class="mb-3">
+                        <label asp-for="Name" class="form-label">Nama Target</label>
+                        <input asp-for="Name" id="goalName" class="form-control" placeholder="Contoh: Beli Laptop / Dana Darurat" required />
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="TargetAmount" class="form-label">Nominal Target (Rp)</label>
+                        <input asp-for="TargetAmount" id="goalTarget" type="number" step="1000" min="1" class="form-control" required />
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Deadline" class="form-label">Tenggat Waktu</label>
+                        <input asp-for="Deadline" id="goalDeadline" type="date" class="form-control" />
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" id="btnGoalSubmit" class="btn btn-primary-custom flex-grow-1">Simpan</button>
+                        <button type="button" onclick="resetGoalForm()" class="btn btn-secondary">Bersihkan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Form Setor ke Tabungan -->
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-success text-white fw-semibold">
+                Setor Tabungan
+            </div>
+            <div class="card-body">
+                <form asp-action="Deposit" method="post">
+                    <div class="mb-3">
+                        <label asp-for="DepositGoalId" class="form-label">Pilih Target</label>
+                        <select asp-for="DepositGoalId" id="depositGoalId" class="form-select" required>
+                            @foreach (var g in Model.Goals)
+                            {
+                                <option value="@g.Id">@g.Name</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="DepositWalletId" class="form-label">Sumber Dompet</label>
+                        <select asp-for="DepositWalletId" class="form-select" required>
+                            @foreach (var w in Model.Wallets)
+                            {
+                                <option value="@w.Id">@w.Name (Rp @w.CurrentBalance.ToString("N0", idCulture))</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="DepositAmount" class="form-label">Nominal Setoran (Rp)</label>
+                        <input asp-for="DepositAmount" type="number" step="1000" min="1" class="form-control" placeholder="Contoh: 100000" required />
+                    </div>
+
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-success fw-semibold">Setor Sekarang</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Kolom Kanan: Tabel Daftar Target Tabungan -->
+    <div class="col-lg-8">
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="text-white" style="background-color: var(--navy-dark);">
+                            <tr>
+                                <th class="ps-3">Target</th>
+                                <th class="text-end">Terkumpul / Target</th>
+                                <th style="width: 24%;">Progres</th>
+                                <th>Tenggat</th>
+                                <th>Status</th>
+                                <th class="text-center pe-3">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!Model.Goals.Any())
+                            {
+                                <tr>
+                                    <td colspan="6" class="text-center text-muted py-4">Belum ada target tabungan.</td>
+                                </tr>
+                            }
+                            else
+                            {
+                                foreach (var g in Model.Goals)
+                                {
+                                    string rowClass = g.Status == "Tercapai" ? "table-success" : (g.Status == "Lewat tenggat" ? "table-danger" : "");
+                                    string badgeClass = g.Status == "Tercapai" ? "bg-success" : (g.Status == "Lewat tenggat" ? "bg-danger" : "bg-primary");
+                                    <tr class="@rowClass">
+                                        <td class="ps-3 fw-semibold">@g.Name</td>
+                                        <td class="text-end small">
+                                            <span class="fw-bold">Rp @g.SavedAmount.ToString("N0", idCulture)</span>
+                                            <br /><span class="text-muted">dari Rp @g.TargetAmount.ToString("N0", idCulture)</span>
+                                        </td>
+                                        <td>
+                                            <div class="progress" style="height: 18px;">
+                                                <div class="progress-bar bg-success fw-semibold" style="width: @g.Percentage%">
+                                                    @g.Percentage%
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td class="small">@(g.Deadline.HasValue ? g.Deadline.Value.ToString("dd/MM/yyyy") : "-")</td>
+                                        <td><span class="badge @badgeClass">@g.Status</span></td>
+                                        <td class="text-center pe-3">
+                                            <button type="button" class="btn btn-sm btn-outline-primary me-1"
+                                                    onclick="editGoal(@g.Id, '@g.Name', @g.TargetAmount, '@(g.Deadline?.ToString("yyyy-MM-dd") ?? "")')">
+                                                Ubah
+                                            </button>
+                                            <form asp-action="DeleteGoal" asp-route-id="@g.Id" method="post" class="d-inline">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger"
+                                                        onclick="return confirm('Hapus target @g.Name? Semua setorannya ikut terhapus dan uangnya kembali ke dompet.');">
+                                                    Hapus
+                                                </button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function editGoal(id, name, target, deadline) {
+            document.getElementById('goalFormTitle').innerText = 'Ubah Target Tabungan';
+            document.getElementById('goalId').value = id;
+            document.getElementById('goalName').value = name;
+            document.getElementById('goalTarget').value = target;
+            document.getElementById('goalDeadline').value = deadline;
+            document.getElementById('btnGoalSubmit').innerText = 'Update';
+            document.getElementById('depositGoalId').value = id;
+        }
+
+        function resetGoalForm() {
+            document.getElementById('goalFormTitle').innerText = 'Tambah Target Tabungan';
+            document.getElementById('goalId').value = 0;
+            document.getElementById('goalName').value = '';
+            document.getElementById('goalTarget').value = '';
+            document.getElementById('goalDeadline').value = '';
+            document.getElementById('btnGoalSubmit').innerText = 'Simpan';
+        }
+    </script>
+}
