@@ -1,0 +1,124 @@
+﻿@model DailyFinanceWeb.Models.DashboardViewModel
+@using System.Globalization
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Dashboard";
+    var idCulture = new CultureInfo("id-ID");
+}
+
+<h2 class="fw-bold mb-4" style="color: var(--navy-dark);">Dashboard Keuangan</h2>
+
+<!-- 4 Kartu Ringkasan -->
+<div class="row g-3 mb-4">
+    <div class="col-md-6 col-xl-3">
+        <div class="card border-0 shadow-sm text-white h-100" style="background-color: var(--navy-dark);">
+            <div class="card-body">
+                <div class="small opacity-75">Total Saldo Aktif</div>
+                <h4 class="fw-bold mt-2 mb-0">Rp @Model.TotalBalance.ToString("N0", idCulture)</h4>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 col-xl-3">
+        <div class="card border-0 shadow-sm bg-success text-white h-100">
+            <div class="card-body">
+                <div class="small opacity-75">Pemasukan Bulan Ini</div>
+                <h4 class="fw-bold mt-2 mb-0">Rp @Model.MonthlyIncome.ToString("N0", idCulture)</h4>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 col-xl-3">
+        <div class="card border-0 shadow-sm bg-danger text-white h-100">
+            <div class="card-body">
+                <div class="small opacity-75">Pengeluaran Bulan Ini</div>
+                <h4 class="fw-bold mt-2 mb-0">Rp @Model.MonthlyExpense.ToString("N0", idCulture)</h4>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 col-xl-3">
+        <div class="card border-0 shadow-sm text-white h-100" style="background-color: var(--blue-primary);">
+            <div class="card-body">
+                <div class="small opacity-75">Total Tabungan Terkumpul</div>
+                <h4 class="fw-bold mt-2 mb-0">Rp @Model.TotalSavings.ToString("N0", idCulture)</h4>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Grafik Arus Kas -->
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white fw-bold" style="color: var(--navy-dark);">
+                Grafik Pemasukan vs Pengeluaran
+            </div>
+            <div class="card-body">
+                <canvas id="cashflowChart" height="140"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5 Transaksi Terakhir -->
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <span class="fw-bold" style="color: var(--navy-dark);">Transaksi Terakhir</span>
+                <a asp-controller="Transaction" asp-action="Index" class="btn btn-sm btn-outline-primary">Lihat Semua</a>
+            </div>
+            <div class="card-body p-0">
+                <ul class="list-group list-group-flush">
+                    @if (!Model.RecentTransactions.Any())
+                    {
+                        <li class="list-group-item text-center text-muted py-4">Belum ada transaksi.</li>
+                    }
+                    else
+                    {
+                        foreach (var t in Model.RecentTransactions)
+                        {
+                            bool isIncome = t.Type == "Pemasukan";
+                            <li class="list-group-item d-flex justify-content-between align-items-center py-3">
+                                <div>
+                                    <div class="fw-semibold">@t.CategoryName <span class="text-muted small">(@t.WalletName)</span></div>
+                                    <div class="text-muted small">@t.TransactionDate.ToString("dd MMM yyyy") @(string.IsNullOrEmpty(t.Description) ? "" : "• " + t.Description)</div>
+                                </div>
+                                <span class="fw-bold @(isIncome ? "text-success" : "text-danger")">
+                                    @(isIncome ? "+" : "-") Rp @t.Amount.ToString("N0", idCulture)
+                                </span>
+                            </li>
+                        }
+                    }
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        const ctx = document.getElementById('cashflowChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: @Html.Raw(JsonSerializer.Serialize(Model.ChartLabels)),
+                datasets: [
+                    {
+                        label: 'Pemasukan',
+                        data: @Html.Raw(JsonSerializer.Serialize(Model.ChartIncomeData)),
+                        backgroundColor: '#198754'
+                    },
+                    {
+                        label: 'Pengeluaran',
+                        data: @Html.Raw(JsonSerializer.Serialize(Model.ChartExpenseData)),
+                        backgroundColor: '#dc3545'
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: { beginAtZero: true }
+                }
+            }
+        });
+    </script>
+}
