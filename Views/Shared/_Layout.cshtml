@@ -1,0 +1,93 @@
+﻿@{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    bool isAuthPage = currentController.Equals("Account", StringComparison.OrdinalIgnoreCase);
+
+    bool isAdmin = User.IsInRole("Admin") || (ViewBag.DemoRole as string == "Admin");
+    string displayName = User.Identity?.IsAuthenticated == true
+        ? (User.Identity.Name ?? "Pengguna")
+        : (ViewBag.DemoUser as string ?? "Jefri Simbolon");
+    string displayRole = isAdmin ? "Admin" : "User";
+}
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - DailyFinance</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    @if (isAuthPage)
+    {
+        <div class="auth-wrapper">
+            @RenderBody()
+        </div>
+    }
+    else
+    {
+        <div class="app-wrapper">
+            <aside class="sidebar">
+                <div class="sidebar-brand">
+                    DailyFinance
+                </div>
+                <nav class="sidebar-nav">
+                    @if (!isAdmin)
+                    {
+                        <a asp-controller="Dashboard" asp-action="Index"
+                           class="@(currentController == "Dashboard" ? "active" : "")">Dashboard</a>
+                        <a asp-controller="Wallet" asp-action="Index"
+                           class="@(currentController == "Wallet" ? "active" : "")">Dompet</a>
+                        <a asp-controller="Category" asp-action="Index"
+                           class="@(currentController == "Category" ? "active" : "")">Kategori</a>
+                        <a asp-controller="Transaction" asp-action="Index"
+                           class="@(currentController == "Transaction" ? "active" : "")">Transaksi</a>
+                        <a asp-controller="Budget" asp-action="Index"
+                           class="@(currentController == "Budget" ? "active" : "")">Anggaran</a>
+                        <a asp-controller="Savings" asp-action="Index"
+                           class="@(currentController == "Savings" ? "active" : "")">Tabungan</a>
+                        <a asp-controller="Report" asp-action="Index"
+                           class="@(currentController == "Report" ? "active" : "")">Laporan</a>
+                        <a asp-controller="Log" asp-action="Index"
+                           class="@(currentController == "Log" ? "active" : "")">Riwayat Transaksi</a>
+                    }
+                    <a asp-controller="Settings" asp-action="Index"
+                       class="@(currentController == "Settings" ? "active" : "")">Pengaturan</a>
+                </nav>
+                <div class="sidebar-footer">
+                    <div class="fw-semibold text-white mb-2">@displayName (@displayRole)</div>
+                    <form asp-controller="Account" asp-action="Logout" method="post" class="d-grid">
+                        <button type="submit" class="btn btn-sm btn-outline-light"
+                                onclick="return confirm('Yakin ingin logout?');">
+                            Logout
+                        </button>
+                    </form>
+                </div>
+            </aside>
+
+            <main class="main-content">
+                @if (TempData["Success"] != null)
+                {
+                    <div class="alert alert-success alert-dismissible fade show" role="alert">
+                        @TempData["Success"]
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                }
+                @if (TempData["Error"] != null)
+                {
+                    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                        @TempData["Error"]
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                }
+                @RenderBody()
+            </main>
+        </div>
+    }
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
