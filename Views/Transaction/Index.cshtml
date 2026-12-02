@@ -1,0 +1,182 @@
+﻿@model DailyFinanceWeb.Models.TransactionPageViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Transaksi Harian";
+    var idCulture = new CultureInfo("id-ID");
+}
+
+<h2 class="fw-bold mb-4" style="color: var(--navy-dark);">Transaksi Harian</h2>
+
+<div class="row g-4">
+    <!-- Form Tambah / Ubah Transaksi -->
+    <div class="col-lg-4">
+        <div class="card shadow-sm border-0">
+            <div class="card-header text-white fw-semibold" style="background-color: var(--navy-dark);">
+                <span id="txFormTitle">Catat Transaksi</span>
+            </div>
+            <div class="card-body">
+                <form asp-action="Save" method="post">
+                    <input type="hidden" asp-for="Id" id="txId" />
+
+                    <div class="mb-3">
+                        <label asp-for="TransactionDate" class="form-label">Tanggal</label>
+                        <input asp-for="TransactionDate" id="txDate" type="date" class="form-control" required />
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Type" class="form-label">Jenis Transaksi</label>
+                        <select asp-for="Type" id="txType" class="form-select" onchange="filterCategoriesByType()">
+                            <option value="Pengeluaran">Pengeluaran</option>
+                            <option value="Pemasukan">Pemasukan</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="WalletId" class="form-label">Dompet</label>
+                        <select asp-for="WalletId" id="txWallet" class="form-select" required>
+                            @foreach (var w in Model.Wallets)
+                            {
+                                <option value="@w.Id">@w.Name (Rp @w.CurrentBalance.ToString("N0", idCulture))</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="CategoryId" class="form-label">Kategori</label>
+                        <select asp-for="CategoryId" id="txCategory" class="form-select" required>
+                            @foreach (var c in Model.Categories)
+                            {
+                                <option value="@c.Id" data-type="@c.Type">@c.Name</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Amount" class="form-label">Nominal (Rp)</label>
+                        <input asp-for="Amount" id="txAmount" type="number" step="100" min="1" class="form-control" placeholder="Contoh: 25000" required />
+                        <span asp-validation-for="Amount" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-4">
+                        <label asp-for="Description" class="form-label">Keterangan</label>
+                        <input asp-for="Description" id="txDesc" class="form-control" placeholder="Opsional (misal: Makan siang)" />
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" id="btnTxSubmit" class="btn btn-primary-custom flex-grow-1">Simpan</button>
+                        <button type="button" onclick="resetTxForm()" class="btn btn-secondary">Bersihkan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabel Riwayat Transaksi -->
+    <div class="col-lg-8">
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="text-white" style="background-color: var(--navy-dark);">
+                            <tr>
+                                <th class="ps-3">Tanggal</th>
+                                <th>Dompet</th>
+                                <th>Kategori</th>
+                                <th>Keterangan</th>
+                                <th class="text-end">Nominal</th>
+                                <th class="text-center pe-3">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!Model.Transactions.Any())
+                            {
+                                <tr>
+                                    <td colspan="6" class="text-center text-muted py-4">Belum ada data transaksi.</td>
+                                </tr>
+                            }
+                            else
+                            {
+                                foreach (var t in Model.Transactions)
+                                {
+                                    bool isIncome = t.Type == "Pemasukan";
+                                    <tr>
+                                        <td class="ps-3">@t.TransactionDate.ToString("dd/MM/yyyy")</td>
+                                        <td>@t.WalletName</td>
+                                        <td>
+                                            <span class="badge @(isIncome ? "bg-success" : "bg-danger") me-1">@t.Type</span>
+                                            @t.CategoryName
+                                        </td>
+                                        <td class="text-muted small">@(string.IsNullOrEmpty(t.Description) ? "-" : t.Description)</td>
+                                        <td class="text-end fw-bold @(isIncome ? "text-success" : "text-danger")">
+                                            @(isIncome ? "+" : "-") Rp @t.Amount.ToString("N0", idCulture)
+                                        </td>
+                                        <td class="text-center pe-3">
+                                            <button type="button" class="btn btn-sm btn-outline-primary me-1"
+                                                    onclick="editTx(@t.Id, '@t.TransactionDate.ToString("yyyy-MM-dd")', '@t.Type', @t.WalletId, @t.CategoryId, @t.Amount, '@(t.Description?.Replace("'", "\\'") ?? "")')">
+                                                Ubah
+                                            </button>
+                                            <form asp-action="Delete" asp-route-id="@t.Id" method="post" class="d-inline">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger"
+                                                        onclick="return confirm('Hapus transaksi ini?');">
+                                                    Hapus
+                                                </button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function filterCategoriesByType(selectedCatId = null) {
+            const type = document.getElementById('txType').value;
+            const catSelect = document.getElementById('txCategory');
+            let firstVisible = null;
+
+            for (let opt of catSelect.options) {
+                const match = opt.getAttribute('data-type') === type;
+                opt.hidden = !match;
+                if (match && !firstVisible) firstVisible = opt.value;
+            }
+
+            if (selectedCatId) {
+                catSelect.value = selectedCatId;
+            } else if (firstVisible) {
+                catSelect.value = firstVisible;
+            }
+        }
+
+        function editTx(id, date, type, walletId, categoryId, amount, desc) {
+            document.getElementById('txFormTitle').innerText = 'Ubah Transaksi';
+            document.getElementById('txId').value = id;
+            document.getElementById('txDate').value = date;
+            document.getElementById('txType').value = type;
+            filterCategoriesByType(categoryId);
+            document.getElementById('txWallet').value = walletId;
+            document.getElementById('txAmount').value = amount;
+            document.getElementById('txDesc').value = desc;
+            document.getElementById('btnTxSubmit').innerText = 'Update';
+        }
+
+        function resetTxForm() {
+            document.getElementById('txFormTitle').innerText = 'Catat Transaksi';
+            document.getElementById('txId').value = 0;
+            document.getElementById('txDate').value = new Date().toISOString().split('T')[0];
+            document.getElementById('txType').value = 'Pengeluaran';
+            filterCategoriesByType();
+            document.getElementById('txAmount').value = '';
+            document.getElementById('txDesc').value = '';
+            document.getElementById('btnTxSubmit').innerText = 'Simpan';
+        }
+
+        // Jalankan filter kategori saat halaman pertama dibuka
+        filterCategoriesByType();
+    </script>
+}
