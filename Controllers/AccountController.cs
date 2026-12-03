@@ -40,7 +40,12 @@ namespace DailyFinanceWeb.Controllers
         public IActionResult Login()
         {
             if (User.Identity?.IsAuthenticated == true)
+            {
+                if (User.IsInRole("Admin"))
+                    return RedirectToAction("Index", "Settings");
+
                 return RedirectToAction("Index", "Dashboard");
+            }
 
             return View(new LoginViewModel());
         }
@@ -105,6 +110,9 @@ namespace DailyFinanceWeb.Controllers
             await HttpContext.SignInAsync(
                 CookieAuthenticationDefaults.AuthenticationScheme,
                 new ClaimsPrincipal(identity));
+
+            if (role == "Admin")
+                return RedirectToAction("Index", "Settings");
 
             return RedirectToAction("Index", "Dashboard");
         }
