@@ -8,6 +8,43 @@
 
 <h2 class="fw-bold mb-4" style="color: var(--navy-dark);">Dashboard Keuangan</h2>
 
+<!-- Peringatan Anggaran (>= 80% Terpakai) -->
+@if (Model.BudgetAlerts.Any())
+{
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <span class="fw-bold text-danger">Peringatan Anggaran Bulan Ini</span>
+            <a asp-controller="Budget" asp-action="Index" class="btn btn-sm btn-outline-secondary">Kelola Anggaran</a>
+        </div>
+        <div class="card-body py-2">
+            @foreach (var alert in Model.BudgetAlerts)
+            {
+                int pct = (int)Math.Round(alert.Percentage);
+                int barWidth = Math.Min(pct, 100);
+                string alertClass = alert.IsExceeded ? "alert-danger" : "alert-warning";
+                string badgeClass = alert.IsExceeded ? "bg-danger" : "bg-warning text-dark";
+                string statusText = alert.IsExceeded ? "Melebihi batas!" : "Mendekati batas";
+
+                <div class="alert @alertClass py-2 px-3 my-2 mb-2 border-0">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <div>
+                            <strong>@alert.CategoryName</strong>
+                            <span class="badge @badgeClass ms-2">@statusText (@pct%)</span>
+                        </div>
+                        <div class="small fw-semibold">
+                            Rp @alert.SpentAmount.ToString("N0", idCulture) / Rp @alert.LimitAmount.ToString("N0", idCulture)
+                        </div>
+                    </div>
+                    <div class="progress" style="height: 6px;">
+                        <div class="progress-bar @(alert.IsExceeded ? "bg-danger" : "bg-warning")"
+                             style="width: @barWidth%"></div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+}
+
 <!-- 4 Kartu Ringkasan -->
 <div class="row g-3 mb-4">
     <div class="col-md-6 col-xl-3">
@@ -44,51 +81,69 @@
     </div>
 </div>
 
-<div class="row g-4">
-    <!-- Grafik Arus Kas -->
+<!-- Baris Grafik: Pemasukan vs Pengeluaran & Pengeluaran per Kategori -->
+<div class="row g-4 mb-4">
     <div class="col-lg-7">
         <div class="card border-0 shadow-sm h-100">
             <div class="card-header bg-white fw-bold" style="color: var(--navy-dark);">
-                Grafik Pemasukan vs Pengeluaran
+                Grafik Pemasukan vs Pengeluaran (6 Bulan Terakhir)
             </div>
             <div class="card-body">
-                <canvas id="cashflowChart" height="140"></canvas>
+                <canvas id="cashflowChart" height="145"></canvas>
             </div>
         </div>
     </div>
 
-    <!-- 5 Transaksi Terakhir -->
     <div class="col-lg-5">
         <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                <span class="fw-bold" style="color: var(--navy-dark);">Transaksi Terakhir</span>
-                <a asp-controller="Transaction" asp-action="Index" class="btn btn-sm btn-outline-primary">Lihat Semua</a>
+            <div class="card-header bg-white fw-bold" style="color: var(--navy-dark);">
+                Pengeluaran per Kategori (Bulan Ini)
             </div>
-            <div class="card-body p-0">
-                <ul class="list-group list-group-flush">
-                    @if (!Model.RecentTransactions.Any())
-                    {
-                        <li class="list-group-item text-center text-muted py-4">Belum ada transaksi.</li>
-                    }
-                    else
-                    {
-                        foreach (var t in Model.RecentTransactions)
-                        {
-                            bool isIncome = t.Type == "Pemasukan";
-                            <li class="list-group-item d-flex justify-content-between align-items-center py-3">
-                                <div>
-                                    <div class="fw-semibold">@t.CategoryName <span class="text-muted small">(@t.WalletName)</span></div>
-                                    <div class="text-muted small">@t.TransactionDate.ToString("dd MMM yyyy") @(string.IsNullOrEmpty(t.Description) ? "" : "• " + t.Description)</div>
-                                </div>
-                                <span class="fw-bold @(isIncome ? "text-success" : "text-danger")">
-                                    @(isIncome ? "+" : "-") Rp @t.Amount.ToString("N0", idCulture)
-                                </span>
-                            </li>
-                        }
-                    }
-                </ul>
+            <div class="card-body d-flex align-items-center justify-content-center">
+                @if (!Model.CategoryChartLabels.Any())
+                {
+                    <div class="text-muted text-center py-4">Belum ada pengeluaran bulan ini.</div>
+                }
+                else
+                {
+                    <div style="width: 100%; max-width: 280px;">
+                        <canvas id="categoryChart"></canvas>
+                    </div>
+                }
             </div>
         </div>
+    </div>
+</div>
+
+<!-- 5 Transaksi Terakhir -->
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <span class="fw-bold" style="color: var(--navy-dark);">Transaksi Terakhir</span>
+        <a asp-controller="Transaction" asp-action="Index" class="btn btn-sm btn-outline-primary">Lihat Semua</a>
+    </div>
+    <div class="card-body p-0">
+        <ul class="list-group list-group-flush">
+            @if (!Model.RecentTransactions.Any())
+            {
+                <li class="list-group-item text-center text-muted py-4">Belum ada transaksi.</li>
+            }
+            else
+            {
+                foreach (var t in Model.RecentTransactions)
+                {
+                    bool isIncome = t.Type == "Pemasukan";
+                    <li class="list-group-item d-flex justify-content-between align-items-center py-3">
+                        <div>
+                            <div class="fw-semibold">@t.CategoryName <span class="text-muted small">(@t.WalletName)</span></div>
+                            <div class="text-muted small">@t.TransactionDate.ToString("dd/MM/yyyy") @(string.IsNullOrEmpty(t.Description) ? "" : "• " + t.Description)</div>
+                        </div>
+                        <span class="fw-bold @(isIncome ? "text-success" : "text-danger")">
+                            @(isIncome ? "+" : "-") Rp @t.Amount.ToString("N0", idCulture)
+                        </span>
+                    </li>
+                }
+            }
+        </ul>
     </div>
 </div>
 
@@ -116,9 +171,35 @@
             options: {
                 responsive: true,
                 scales: {
-                    y: { beginAtZero: true }
+                    y: {
+                        beginAtZero: true,
+                        grace: '15%'
+                    }
                 }
             }
         });
+
+        const catCanvas = document.getElementById('categoryChart');
+        if (catCanvas) {
+            new Chart(catCanvas.getContext('2d'), {
+                type: 'doughnut',
+                data: {
+                    labels: @Html.Raw(JsonSerializer.Serialize(Model.CategoryChartLabels)),
+                    datasets: [{
+                        data: @Html.Raw(JsonSerializer.Serialize(Model.CategoryChartData)),
+                        backgroundColor: [
+                            '#0d6efd', '#dc3545', '#ffc107', '#198754',
+                            '#6f42c1', '#fd7e14', '#20c997', '#6c757d'
+                        ]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { position: 'bottom' }
+                    }
+                }
+            });
+        }
     </script>
 }

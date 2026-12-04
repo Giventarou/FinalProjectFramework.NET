@@ -41,7 +41,7 @@ namespace DailyFinanceWeb.Controllers
                 await using var conn = _db.GetConnection();
                 await conn.OpenAsync();
 
-                // Total saldo = jumlah saldo awal semua dompet + (pemasukan - pengeluaran)
+                // 1. Total saldo = jumlah saldo awal semua dompet + (pemasukan - pengeluaran)
                 decimal initial;
                 await using (var cmd = new MySqlCommand(
                     "SELECT COALESCE(SUM(initial_balance), 0) FROM wallets WHERE user_id = @uid", conn))
@@ -63,7 +63,7 @@ namespace DailyFinanceWeb.Controllers
 
                 vm.TotalBalance = initial + net;
 
-                // Pemasukan dan pengeluaran bulan ini
+                // 2. Pemasukan dan pengeluaran bulan ini
                 await using (var cmd = new MySqlCommand(
                     "SELECT " +
                     "  COALESCE(SUM(CASE WHEN type = 'Pemasukan' THEN amount END), 0) AS income, " +
@@ -83,7 +83,7 @@ namespace DailyFinanceWeb.Controllers
                     }
                 }
 
-                // Total tabungan terkumpul = jumlah semua setoran tabungan
+                // 3. Total tabungan terkumpul = jumlah semua setoran tabungan
                 await using (var cmd = new MySqlCommand(
                     "SELECT COALESCE(SUM(t.amount), 0) " +
                     "FROM savings_deposits d " +
@@ -94,7 +94,7 @@ namespace DailyFinanceWeb.Controllers
                     vm.TotalSavings = Convert.ToDecimal(await cmd.ExecuteScalarAsync());
                 }
 
-                // Data grafik: pemasukan dan pengeluaran per bulan (6 bulan terakhir)
+                // 4. Data grafik arus kas: pemasukan dan pengeluaran per bulan (6 bulan terakhir)
                 var income = new Dictionary<string, decimal>();
                 var expense = new Dictionary<string, decimal>();
 
@@ -129,7 +129,60 @@ namespace DailyFinanceWeb.Controllers
                     vm.ChartExpenseData.Add(expense.TryGetValue(key, out decimal exp) ? exp : 0);
                 }
 
-                // 5 transaksi terakhir
+                // 5. Data grafik pengeluaran per kategori (bulan ini)
+                await using (var cmd = new MySqlCommand(
+                    "SELECT c.name AS category_name, COALESCE(SUM(t.amount), 0) AS total " +
+                    "FROM transactions t " +
+                    "JOIN categories c ON c.id = t.category_id " +
+                    "WHERE t.user_id = @uid AND t.type = 'Pengeluaran' " +
+                    "  AND t.trx_date >= @from AND t.trx_date < @to " +
+                    "GROUP BY c.id, c.name " +
+                    "ORDER BY total DESC", conn))
+                {
+                    cmd.Parameters.AddWithValue("@uid", userId);
+                    cmd.Parameters.AddWithValue("@from", monthStart);
+                    cmd.Parameters.AddWithValue("@to", nextMonth);
+
+                    await using var reader = await cmd.ExecuteReaderAsync();
+                    while (await reader.ReadAsync())
+                    {
+                        vm.CategoryChartLabels.Add(reader["category_name"].ToString() ?? "Lainnya");
+                        vm.CategoryChartData.Add(Convert.ToDecimal(reader["total"]));
+                    }
+                }
+
+                // 6. Peringatan anggaran bulan ini (>= 80% terpakai)
+                const string budgetSql =
+                    "SELECT c.name AS category_name, b.amount AS limit_amount, " +
+                    "  COALESCE((SELECT SUM(t.amount) FROM transactions t " +
+                    "            WHERE t.user_id = b.user_id AND t.category_id = b.category_id " +
+                    "              AND t.type = 'Pengeluaran' " +
+                    "              AND MONTH(t.trx_date) = b.month AND YEAR(t.trx_date) = b.year), 0) AS spent " +
+                    "FROM budgets b " +
+                    "JOIN categories c ON c.id = b.category_id " +
+                    "WHERE b.user_id = @uid AND b.month = @m AND b.year = @y " +
+                    "HAVING limit_amount > 0 AND (spent / limit_amount) >= 0.8 " +
+                    "ORDER BY (spent / limit_amount) DESC";
+
+                await using (var cmd = new MySqlCommand(budgetSql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@uid", userId);
+                    cmd.Parameters.AddWithValue("@m", today.Month);
+                    cmd.Parameters.AddWithValue("@y", today.Year);
+
+                    await using var reader = await cmd.ExecuteReaderAsync();
+                    while (await reader.ReadAsync())
+                    {
+                        vm.BudgetAlerts.Add(new BudgetAlertItemViewModel
+                        {
+                            CategoryName = reader["category_name"].ToString() ?? "",
+                            LimitAmount = Convert.ToDecimal(reader["limit_amount"]),
+                            SpentAmount = Convert.ToDecimal(reader["spent"])
+                        });
+                    }
+                }
+
+                // 7. 5 transaksi terakhir
                 await using (var cmd = new MySqlCommand(
                     "SELECT t.id, t.trx_date, t.type, w.name AS wallet_name, " +
                     "       c.name AS category_name, t.amount, t.note " +

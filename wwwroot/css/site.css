@@ -19,6 +19,9 @@ body {
 
 .sidebar {
     width: 250px;
+    height: 100vh;
+    position: sticky;
+    top: 0;
     background-color: var(--navy-dark);
     color: #ffffff;
     display: flex;
@@ -27,24 +30,26 @@ body {
 }
 
 .sidebar-brand {
-    padding: 20px;
+    padding: 18px 20px;
     font-size: 1.2rem;
     font-weight: 700;
     border-bottom: 1px solid rgba(255, 255, 255, 0.12);
     letter-spacing: 0.3px;
+    flex-shrink: 0;
 }
 
 .sidebar-nav {
     flex-grow: 1;
-    padding: 12px 0;
+    padding: 8px 0;
+    overflow-y: auto;
 }
 
     .sidebar-nav a {
         display: block;
-        padding: 11px 22px;
+        padding: 9px 22px;
         color: rgba(255, 255, 255, 0.85);
         text-decoration: none;
-        font-size: 0.95rem;
+        font-size: 0.93rem;
         transition: background-color 0.15s, color 0.15s;
     }
 
@@ -56,9 +61,11 @@ body {
         }
 
 .sidebar-footer {
-    padding: 16px 20px;
+    padding: 14px 20px;
     border-top: 1px solid rgba(255, 255, 255, 0.12);
     font-size: 0.88rem;
+    flex-shrink: 0;
+    background-color: var(--navy-dark);
 }
 
 .main-content {

@@ -45,6 +45,16 @@ namespace DailyFinanceWeb.Models
         public List<TransactionItemViewModel> Transactions { get; set; } = new();
     }
 
+    // --- ITEM PERINGATAN ANGGARAN DI DASHBOARD ---
+    public class BudgetAlertItemViewModel
+    {
+        public string CategoryName { get; set; } = string.Empty;
+        public decimal LimitAmount { get; set; }
+        public decimal SpentAmount { get; set; }
+        public double Percentage => LimitAmount > 0 ? (double)(SpentAmount / LimitAmount * 100m) : 0;
+        public bool IsExceeded => Percentage >= 100;
+    }
+
     // --- DASHBOARD ---
     public class DashboardViewModel
     {
@@ -53,10 +63,17 @@ namespace DailyFinanceWeb.Models
         public decimal MonthlyExpense { get; set; }
         public decimal TotalSavings { get; set; }
 
-        // Data Grafik Chart.js (6 bulan terakhir)
+        // Data Grafik Arus Kas (6 bulan terakhir)
         public List<string> ChartLabels { get; set; } = new();
         public List<decimal> ChartIncomeData { get; set; } = new();
         public List<decimal> ChartExpenseData { get; set; } = new();
+
+        // Data Grafik Pengeluaran per Kategori (Bulan Ini)
+        public List<string> CategoryChartLabels { get; set; } = new();
+        public List<decimal> CategoryChartData { get; set; } = new();
+
+        // Peringatan Anggaran (>= 80%)
+        public List<BudgetAlertItemViewModel> BudgetAlerts { get; set; } = new();
 
         // 5 Transaksi Terakhir
         public List<TransactionItemViewModel> RecentTransactions { get; set; } = new();
