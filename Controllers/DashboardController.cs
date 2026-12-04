@@ -25,6 +25,9 @@ namespace DailyFinanceWeb.Controllers
 
         public async Task<IActionResult> Index()
         {
+            if (User.IsInRole("Admin"))
+                return RedirectToAction("Index", "Settings");
+
             var vm = new DashboardViewModel();
             int userId = User.GetUserId();
 

@@ -28,7 +28,12 @@ namespace DailyFinanceWeb.Controllers
         public IActionResult Login()
         {
             if (User.Identity?.IsAuthenticated == true)
+            {
+                if (User.IsInRole("Admin"))
+                    return RedirectToAction("Index", "Settings");
+
                 return RedirectToAction("Index", "Dashboard");
+            }
 
             return View(new LoginViewModel());
         }
@@ -95,6 +100,9 @@ namespace DailyFinanceWeb.Controllers
                 new ClaimsPrincipal(identity));
 
             await ActivityLogger.LogAsync(_db, userId, "Login ke sistem");
+
+            if (role == "Admin")
+                return RedirectToAction("Index", "Settings");
 
             return RedirectToAction("Index", "Dashboard");
         }
