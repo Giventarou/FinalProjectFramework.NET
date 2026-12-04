@@ -21,6 +21,7 @@
                     <div class="mb-3">
                         <label asp-for="MonthYear" class="form-label">Bulan & Tahun</label>
                         <input asp-for="MonthYear" id="budgetMonth" type="month" class="form-control" required />
+                        <span asp-validation-for="MonthYear" class="text-danger small"></span>
                     </div>
 
                     <div class="mb-3">
@@ -31,11 +32,12 @@
                                 <option value="@c.Id">@c.Name</option>
                             }
                         </select>
+                        <span asp-validation-for="CategoryId" class="text-danger small"></span>
                     </div>
 
                     <div class="mb-4">
                         <label asp-for="LimitAmount" class="form-label">Batas Maksimal (Rp)</label>
-                        <input asp-for="LimitAmount" id="budgetLimit" type="number" step="1000" min="1" class="form-control" placeholder="Contoh: 500000" required />
+                        <input asp-for="LimitAmount" id="budgetLimit" type="number" step="1" min="1" class="form-control" placeholder="Contoh: 500000" required />
                         <span asp-validation-for="LimitAmount" class="text-danger small"></span>
                     </div>
 
@@ -75,7 +77,7 @@
                                 foreach (var b in Model.Budgets)
                                 {
                                     string barColor = b.Percentage > 100 ? "bg-danger" : (b.Percentage >= 80 ? "bg-warning text-dark" : "bg-success");
-                                    decimal barWidth = Math.Min(100, b.Percentage);
+                                    string barWidth = Math.Min(100, b.Percentage).ToString("0.##", CultureInfo.InvariantCulture);
                                     <tr>
                                         <td class="ps-3">@b.MonthYear</td>
                                         <td class="fw-semibold">@b.CategoryName</td>
@@ -85,8 +87,8 @@
                                         </td>
                                         <td>
                                             <div class="progress" style="height: 18px;">
-                                                <div class="progress-bar @barColor fw-semibold" style="width: @barWidth%">
-                                                    @b.Percentage%
+                                                <div class="progress-bar @barColor fw-semibold" style="width: @(barWidth)%">
+                                                    @b.Percentage.ToString("0.#", idCulture)%
                                                 </div>
                                             </div>
                                             @if (b.Percentage > 100)
@@ -100,12 +102,16 @@
                                         </td>
                                         <td class="text-center pe-3">
                                             <button type="button" class="btn btn-sm btn-outline-primary me-1"
-                                                    onclick="editBudget(@b.Id, '@b.MonthYear', @b.CategoryId, @b.LimitAmount)">
+                                                    data-id="@b.Id"
+                                                    data-month="@b.MonthYear"
+                                                    data-category="@b.CategoryId"
+                                                    data-limit="@b.LimitAmount.ToString("0.##", CultureInfo.InvariantCulture)"
+                                                    onclick="editBudget(this)">
                                                 Ubah
                                             </button>
                                             <form asp-action="Delete" asp-route-id="@b.Id" method="post" class="d-inline">
                                                 <button type="submit" class="btn btn-sm btn-outline-danger"
-                                                        onclick="return confirm('Hapus anggaran @b.CategoryName?');">
+                                                        onclick="return confirm('Yakin ingin menghapus anggaran ini?');">
                                                     Hapus
                                                 </button>
                                             </form>
@@ -123,12 +129,12 @@
 
 @section Scripts {
     <script>
-        function editBudget(id, monthYear, categoryId, limitAmount) {
+        function editBudget(btn) {
             document.getElementById('budgetFormTitle').innerText = 'Ubah Anggaran';
-            document.getElementById('budgetId').value = id;
-            document.getElementById('budgetMonth').value = monthYear;
-            document.getElementById('budgetCategory').value = categoryId;
-            document.getElementById('budgetLimit').value = limitAmount;
+            document.getElementById('budgetId').value = btn.dataset.id;
+            document.getElementById('budgetMonth').value = btn.dataset.month;
+            document.getElementById('budgetCategory').value = btn.dataset.category;
+            document.getElementById('budgetLimit').value = btn.dataset.limit;
             document.getElementById('btnBudgetSubmit').innerText = 'Update';
         }
 
