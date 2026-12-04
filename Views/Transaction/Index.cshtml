@@ -53,7 +53,7 @@
 
                     <div class="mb-3">
                         <label asp-for="Amount" class="form-label">Nominal (Rp)</label>
-                        <input asp-for="Amount" id="txAmount" type="number" step="100" min="1" class="form-control" placeholder="Contoh: 25000" required />
+                        <input asp-for="Amount" id="txAmount" type="number" step="1" min="1" class="form-control" placeholder="Contoh: 25000" required />
                         <span asp-validation-for="Amount" class="text-danger small"></span>
                     </div>
 
@@ -165,7 +165,14 @@
                                         </td>
                                         <td class="text-center pe-3">
                                             <button type="button" class="btn btn-sm btn-outline-primary me-1"
-                                                    onclick="editTx(@t.Id, '@t.TransactionDate.ToString("yyyy-MM-dd")', '@t.Type', @t.WalletId, @t.CategoryId, @t.Amount, '@(t.Description?.Replace("'", "\\'") ?? "")')">
+                                                    data-id="@t.Id"
+                                                    data-date="@t.TransactionDate.ToString("yyyy-MM-dd")"
+                                                    data-type="@t.Type"
+                                                    data-wallet="@t.WalletId"
+                                                    data-category="@t.CategoryId"
+                                                    data-amount="@t.Amount.ToString("0.##", CultureInfo.InvariantCulture)"
+                                                    data-desc="@t.Description"
+                                                    onclick="editTx(this)">
                                                 Ubah
                                             </button>
                                             <form asp-action="Delete" asp-route-id="@t.Id" method="post" class="d-inline">
@@ -206,15 +213,15 @@
             }
         }
 
-        function editTx(id, date, type, walletId, categoryId, amount, desc) {
+        function editTx(btn) {
             document.getElementById('txFormTitle').innerText = 'Ubah Transaksi';
-            document.getElementById('txId').value = id;
-            document.getElementById('txDate').value = date;
-            document.getElementById('txType').value = type;
-            filterCategoriesByType(categoryId);
-            document.getElementById('txWallet').value = walletId;
-            document.getElementById('txAmount').value = amount;
-            document.getElementById('txDesc').value = desc;
+            document.getElementById('txId').value = btn.dataset.id;
+            document.getElementById('txDate').value = btn.dataset.date;
+            document.getElementById('txType').value = btn.dataset.type;
+            filterCategoriesByType(btn.dataset.category);
+            document.getElementById('txWallet').value = btn.dataset.wallet;
+            document.getElementById('txAmount').value = btn.dataset.amount;
+            document.getElementById('txDesc').value = btn.dataset.desc;
             document.getElementById('btnTxSubmit').innerText = 'Update';
         }
 
@@ -229,6 +236,6 @@
             document.getElementById('btnTxSubmit').innerText = 'Simpan';
         }
 
-        filterCategoriesByType();
+        filterCategoriesByType
     </script>
 }
