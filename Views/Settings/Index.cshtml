@@ -1,7 +1,9 @@
-﻿@model DailyFinanceWeb.Models.SettingsPageViewModel
+﻿@using DailyFinanceWeb.Helpers
+@model DailyFinanceWeb.Models.SettingsPageViewModel
 @{
     ViewData["Title"] = "Pengaturan";
     bool isAdmin = Model.IsAdmin || User.IsInRole("Admin");
+    int currentUserId = User.GetUserId();
 }
 
 <h2 class="fw-bold mb-4" style="color: var(--navy-dark);">Pengaturan</h2>
@@ -67,15 +69,15 @@
                         <form asp-action="ChangePassword" method="post">
                             <div class="mb-3">
                                 <label asp-for="OldPassword" class="form-label">Password Lama</label>
-                                <input asp-for="OldPassword" type="password" class="form-control" required />
+                                <input asp-for="OldPassword" type="password" class="form-control" autocomplete="current-password" required />
                             </div>
                             <div class="mb-3">
                                 <label asp-for="NewPassword" class="form-label">Password Baru</label>
-                                <input asp-for="NewPassword" type="password" class="form-control" minlength="6" required />
+                                <input asp-for="NewPassword" type="password" class="form-control" minlength="6" autocomplete="new-password" required />
                             </div>
                             <div class="mb-4">
                                 <label asp-for="ConfirmPassword" class="form-label">Konfirmasi Password Baru</label>
-                                <input asp-for="ConfirmPassword" type="password" class="form-control" minlength="6" required />
+                                <input asp-for="ConfirmPassword" type="password" class="form-control" minlength="6" autocomplete="new-password" required />
                             </div>
                             <button type="submit" class="btn btn-success">Ganti Password</button>
                         </form>
@@ -98,12 +100,21 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach (var a in Model.MyActivities)
+                            @if (!Model.MyActivities.Any())
                             {
                                 <tr>
-                                    <td class="ps-3 small">@a.LoggedAt.ToString("dd/MM/yyyy HH:mm:ss")</td>
-                                    <td>@a.Activity</td>
+                                    <td colspan="2" class="text-center text-muted py-4">Belum ada aktivitas tercatat.</td>
                                 </tr>
+                            }
+                            else
+                            {
+                                foreach (var a in Model.MyActivities)
+                                {
+                                    <tr>
+                                        <td class="ps-3 small">@a.LoggedAt.ToString("dd/MM/yyyy HH:mm:ss")</td>
+                                        <td>@a.Activity</td>
+                                    </tr>
+                                }
                             }
                         </tbody>
                     </table>
@@ -121,7 +132,7 @@
                     <span id="userFormTitle">Tambah Pengguna Baru</span>
                 </div>
                 <div class="card-body">
-                    <form asp-action="SaveUser" method="post" class="row g-3">
+                    <form asp-action="SaveUser" method="post" class="row g-3" autocomplete="off">
                         <input type="hidden" asp-for="UserId" id="usrId" />
                         <div class="col-md-3">
                             <label class="form-label">Nama Lengkap</label>
@@ -129,11 +140,11 @@
                         </div>
                         <div class="col-md-3">
                             <label class="form-label">Username</label>
-                            <input asp-for="UserUsername" id="usrUsername" class="form-control" required />
+                            <input asp-for="UserUsername" id="usrUsername" class="form-control" autocomplete="off" required />
                         </div>
                         <div class="col-md-3">
                             <label class="form-label">Password <small class="text-muted">(kosongkan jika ubah data)</small></label>
-                            <input asp-for="UserPassword" id="usrPass" type="password" class="form-control" />
+                            <input asp-for="UserPassword" id="usrPass" type="password" class="form-control" autocomplete="new-password" />
                         </div>
                         <div class="col-md-3">
                             <label class="form-label">Role</label>
@@ -166,8 +177,15 @@
                             <tbody>
                                 @foreach (var u in Model.Users)
                                 {
+                                    bool isSelf = u.Id == currentUserId;
                                     <tr>
-                                        <td class="ps-3 fw-semibold">@u.Name</td>
+                                        <td class="ps-3 fw-semibold">
+                                            @u.Name
+                                            @if (isSelf)
+                                            {
+                                                <span class="badge bg-secondary ms-1">Anda</span>
+                                            }
+                                        </td>
                                         <td>@u.Username</td>
                                         <td>
                                             <span class="badge @(u.Role == "Admin" ? "bg-warning text-dark" : "bg-primary")">@u.Role</span>
@@ -175,12 +193,17 @@
                                         <td class="small">@u.CreatedAt.ToString("dd/MM/yyyy")</td>
                                         <td class="text-center pe-3">
                                             <button type="button" class="btn btn-sm btn-outline-primary me-1"
-                                                    onclick="editUser(@u.Id, '@u.Name', '@u.Username', '@u.Role')">
+                                                    data-id="@u.Id"
+                                                    data-name="@u.Name"
+                                                    data-username="@u.Username"
+                                                    data-role="@u.Role"
+                                                    onclick="editUser(this)">
                                                 Ubah / Reset Pass
                                             </button>
                                             <form asp-action="DeleteUser" asp-route-id="@u.Id" method="post" class="d-inline">
                                                 <button type="submit" class="btn btn-sm btn-outline-danger"
-                                                        onclick="return confirm('Hapus user @u.Username beserta seluruh datanya?');">
+                                                        disabled="@isSelf"
+                                                        onclick="return confirm('Yakin ingin menghapus pengguna ini beserta seluruh datanya?');">
                                                     Hapus
                                                 </button>
                                             </form>
@@ -208,13 +231,22 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                @foreach (var a in Model.AllActivities)
+                                @if (!Model.AllActivities.Any())
                                 {
                                     <tr>
-                                        <td class="ps-3 small">@a.LoggedAt.ToString("dd/MM/yyyy HH:mm:ss")</td>
-                                        <td class="fw-semibold">@a.Username</td>
-                                        <td>@a.Activity</td>
+                                        <td colspan="3" class="text-center text-muted py-4">Belum ada aktivitas tercatat.</td>
                                     </tr>
+                                }
+                                else
+                                {
+                                    foreach (var a in Model.AllActivities)
+                                    {
+                                        <tr>
+                                            <td class="ps-3 small">@a.LoggedAt.ToString("dd/MM/yyyy HH:mm:ss")</td>
+                                            <td class="fw-semibold">@a.Username</td>
+                                            <td>@a.Activity</td>
+                                        </tr>
+                                    }
                                 }
                             </tbody>
                         </table>
@@ -227,12 +259,23 @@
 
 @section Scripts {
     <script>
-        function editUser(id, name, username, role) {
+        // Buka tab sesuai alamat (contoh: .../Settings#tabUsers), supaya setelah
+        // menyimpan di tab Kelola Pengguna halaman tidak lompat balik ke tab Profil
+        document.addEventListener('DOMContentLoaded', function () {
+            const hash = window.location.hash;
+            if (!hash) return;
+            try {
+                const btn = document.querySelector('[data-bs-target="' + hash + '"]');
+                if (btn) bootstrap.Tab.getOrCreateInstance(btn).show();
+            } catch (e) { }
+        });
+
+        function editUser(btn) {
             document.getElementById('userFormTitle').innerText = 'Ubah Pengguna / Reset Password';
-            document.getElementById('usrId').value = id;
-            document.getElementById('usrFullName').value = name;
-            document.getElementById('usrUsername').value = username;
-            document.getElementById('usrRole').value = role;
+            document.getElementById('usrId').value = btn.dataset.id;
+            document.getElementById('usrFullName').value = btn.dataset.name;
+            document.getElementById('usrUsername').value = btn.dataset.username;
+            document.getElementById('usrRole').value = btn.dataset.role;
             document.getElementById('usrPass').value = '';
             document.getElementById('btnUsrSubmit').innerText = 'Simpan Perubahan';
         }

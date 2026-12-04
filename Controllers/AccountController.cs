@@ -15,18 +15,6 @@ namespace DailyFinanceWeb.Controllers
     {
         private const string AdminCode = "ADMIN2026";
 
-        // Kategori bawaan untuk akun User baru: { nama, tipe }
-        private static readonly string[,] DefaultCategories =
-        {
-            { "Makanan", "Pengeluaran" },
-            { "Transportasi", "Pengeluaran" },
-            { "Pendidikan", "Pengeluaran" },
-            { "Lainnya", "Pengeluaran" },
-            { "Gaji", "Pemasukan" },
-            { "Uang Saku", "Pemasukan" },
-            { "Lainnya", "Pemasukan" }
-        };
-
         private readonly Db _db;
 
         public AccountController(Db db)
@@ -40,12 +28,7 @@ namespace DailyFinanceWeb.Controllers
         public IActionResult Login()
         {
             if (User.Identity?.IsAuthenticated == true)
-            {
-                if (User.IsInRole("Admin"))
-                    return RedirectToAction("Index", "Settings");
-
                 return RedirectToAction("Index", "Dashboard");
-            }
 
             return View(new LoginViewModel());
         }
@@ -111,8 +94,7 @@ namespace DailyFinanceWeb.Controllers
                 CookieAuthenticationDefaults.AuthenticationScheme,
                 new ClaimsPrincipal(identity));
 
-            if (role == "Admin")
-                return RedirectToAction("Index", "Settings");
+            await ActivityLogger.LogAsync(_db, userId, "Login ke sistem");
 
             return RedirectToAction("Index", "Dashboard");
         }
@@ -154,43 +136,29 @@ namespace DailyFinanceWeb.Controllers
 
                 // Akun, kategori bawaan, dan dompet bawaan disimpan sekaligus.
                 // Kalau salah satu gagal, semuanya dibatalkan.
-                await using var tx = await conn.BeginTransactionAsync();
-
                 int userId;
-                await using (var cmd = new MySqlCommand(
-                    "INSERT INTO users (name, username, password_hash, role) " +
-                    "VALUES (@name, @username, @hash, @role)", conn, tx))
+                await using (var tx = await conn.BeginTransactionAsync())
                 {
-                    cmd.Parameters.AddWithValue("@name", model.Name.Trim());
-                    cmd.Parameters.AddWithValue("@username", model.Username.Trim());
-                    cmd.Parameters.AddWithValue("@hash", PasswordHelper.Hash(model.Password));
-                    cmd.Parameters.AddWithValue("@role", role);
-                    await cmd.ExecuteNonQueryAsync();
-                    userId = (int)cmd.LastInsertedId;
-                }
-
-                // Data bawaan hanya untuk akun User (Admin tidak mencatat keuangan)
-                if (role == "User")
-                {
-                    for (int i = 0; i < DefaultCategories.GetLength(0); i++)
+                    await using (var cmd = new MySqlCommand(
+                        "INSERT INTO users (name, username, password_hash, role) " +
+                        "VALUES (@name, @username, @hash, @role)", conn, tx))
                     {
-                        await using var cmd = new MySqlCommand(
-                            "INSERT INTO categories (user_id, name, type) " +
-                            "VALUES (@uid, @name, @type)", conn, tx);
-                        cmd.Parameters.AddWithValue("@uid", userId);
-                        cmd.Parameters.AddWithValue("@name", DefaultCategories[i, 0]);
-                        cmd.Parameters.AddWithValue("@type", DefaultCategories[i, 1]);
+                        cmd.Parameters.AddWithValue("@name", model.Name.Trim());
+                        cmd.Parameters.AddWithValue("@username", model.Username.Trim());
+                        cmd.Parameters.AddWithValue("@hash", PasswordHelper.Hash(model.Password));
+                        cmd.Parameters.AddWithValue("@role", role);
                         await cmd.ExecuteNonQueryAsync();
+                        userId = (int)cmd.LastInsertedId;
                     }
 
-                    await using var wallet = new MySqlCommand(
-                        "INSERT INTO wallets (user_id, name, type, initial_balance) " +
-                        "VALUES (@uid, 'Dompet Harian', 'Cash', 0)", conn, tx);
-                    wallet.Parameters.AddWithValue("@uid", userId);
-                    await wallet.ExecuteNonQueryAsync();
+                    // Data bawaan hanya untuk akun User (Admin tidak mencatat keuangan)
+                    if (role == "User")
+                        await DefaultData.CreateForUserAsync(conn, tx, userId);
+
+                    await tx.CommitAsync();
                 }
 
-                await tx.CommitAsync();
+                await ActivityLogger.LogAsync(conn, userId, "Registrasi akun");
             }
             catch (Exception ex)
             {
@@ -207,6 +175,10 @@ namespace DailyFinanceWeb.Controllers
         [HttpPost]
         public async Task<IActionResult> Logout()
         {
+            int userId = User.GetUserId();
+            if (userId > 0)
+                await ActivityLogger.LogAsync(_db, userId, "Logout dari sistem");
+
             await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             return RedirectToAction("Login");
         }
