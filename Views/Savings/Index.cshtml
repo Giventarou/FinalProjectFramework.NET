@@ -26,7 +26,7 @@
 
                     <div class="mb-3">
                         <label asp-for="TargetAmount" class="form-label">Nominal Target (Rp)</label>
-                        <input asp-for="TargetAmount" id="goalTarget" type="number" step="1000" min="1" class="form-control" required />
+                        <input asp-for="TargetAmount" id="goalTarget" type="number" step="1" min="1" class="form-control" required />
                     </div>
 
                     <div class="mb-3">
@@ -71,7 +71,7 @@
 
                     <div class="mb-3">
                         <label asp-for="DepositAmount" class="form-label">Nominal Setoran (Rp)</label>
-                        <input asp-for="DepositAmount" type="number" step="1000" min="1" class="form-control" placeholder="Contoh: 100000" required />
+                        <input asp-for="DepositAmount" type="number" step="1" min="1" class="form-control" placeholder="Contoh: 100000" required />
                     </div>
 
                     <div class="d-grid">
@@ -111,6 +111,7 @@
                                 {
                                     string rowClass = g.Status == "Tercapai" ? "table-success" : (g.Status == "Lewat tenggat" ? "table-danger" : "");
                                     string badgeClass = g.Status == "Tercapai" ? "bg-success" : (g.Status == "Lewat tenggat" ? "bg-danger" : "bg-primary");
+                                    string pct = g.Percentage.ToString("0", CultureInfo.InvariantCulture);
                                     <tr class="@rowClass">
                                         <td class="ps-3 fw-semibold">@g.Name</td>
                                         <td class="text-end small">
@@ -119,8 +120,8 @@
                                         </td>
                                         <td>
                                             <div class="progress" style="height: 18px;">
-                                                <div class="progress-bar bg-success fw-semibold" style="width: @g.Percentage%">
-                                                    @g.Percentage%
+                                                <div class="progress-bar bg-success fw-semibold" style="width: @(pct)%">
+                                                    @(pct)%
                                                 </div>
                                             </div>
                                         </td>
@@ -128,12 +129,16 @@
                                         <td><span class="badge @badgeClass">@g.Status</span></td>
                                         <td class="text-center pe-3">
                                             <button type="button" class="btn btn-sm btn-outline-primary me-1"
-                                                    onclick="editGoal(@g.Id, '@g.Name', @g.TargetAmount, '@(g.Deadline?.ToString("yyyy-MM-dd") ?? "")')">
+                                                    data-id="@g.Id"
+                                                    data-name="@g.Name"
+                                                    data-target="@g.TargetAmount.ToString("0.##", CultureInfo.InvariantCulture)"
+                                                    data-deadline="@(g.Deadline?.ToString("yyyy-MM-dd") ?? "")"
+                                                    onclick="editGoal(this)">
                                                 Ubah
                                             </button>
                                             <form asp-action="DeleteGoal" asp-route-id="@g.Id" method="post" class="d-inline">
                                                 <button type="submit" class="btn btn-sm btn-outline-danger"
-                                                        onclick="return confirm('Hapus target @g.Name? Semua setorannya ikut terhapus dan uangnya kembali ke dompet.');">
+                                                        onclick="return confirm('Yakin ingin menghapus target ini? Semua setorannya ikut terhapus dan uangnya kembali ke dompet.');">
                                                     Hapus
                                                 </button>
                                             </form>
@@ -151,14 +156,14 @@
 
 @section Scripts {
     <script>
-        function editGoal(id, name, target, deadline) {
+        function editGoal(btn) {
             document.getElementById('goalFormTitle').innerText = 'Ubah Target Tabungan';
-            document.getElementById('goalId').value = id;
-            document.getElementById('goalName').value = name;
-            document.getElementById('goalTarget').value = target;
-            document.getElementById('goalDeadline').value = deadline;
+            document.getElementById('goalId').value = btn.dataset.id;
+            document.getElementById('goalName').value = btn.dataset.name;
+            document.getElementById('goalTarget').value = btn.dataset.target;
+            document.getElementById('goalDeadline').value = btn.dataset.deadline;
             document.getElementById('btnGoalSubmit').innerText = 'Update';
-            document.getElementById('depositGoalId').value = id;
+            document.getElementById('depositGoalId').value = btn.dataset.id;
         }
 
         function resetGoalForm() {
