@@ -81,12 +81,14 @@
                                         <td class="text-end fw-bold text-primary">Rp @w.CurrentBalance.ToString("N0", idCulture)</td>
                                         <td class="text-center pe-3">
                                             <button type="button" class="btn btn-sm btn-outline-primary me-1"
-                                                    onclick="editWallet(@w.Id, '@w.Name', '@w.Type', @w.InitialBalance)">
+                                                    data-id="@w.Id" data-name="@w.Name" data-type="@w.Type"
+                                                    data-initial="@w.InitialBalance.ToString("0.##", CultureInfo.InvariantCulture)"
+                                                    onclick="editWallet(this)">
                                                 Ubah
                                             </button>
                                             <form asp-action="Delete" asp-route-id="@w.Id" method="post" class="d-inline">
                                                 <button type="submit" class="btn btn-sm btn-outline-danger"
-                                                        onclick="return confirm('Hapus dompet @w.Name? Semua transaksi terkait bisa terpengaruh.');">
+                                                        onclick="return confirm('Yakin ingin menghapus dompet ini?');">
                                                     Hapus
                                                 </button>
                                             </form>
@@ -104,12 +106,12 @@
 
 @section Scripts {
     <script>
-        function editWallet(id, name, type, initialBalance) {
+        function editWallet(btn) {
             document.getElementById('formTitle').innerText = 'Ubah Dompet';
-            document.getElementById('walletId').value = id;
-            document.getElementById('walletName').value = name;
-            document.getElementById('walletType').value = type;
-            document.getElementById('walletInitial').value = initialBalance;
+            document.getElementById('walletId').value = btn.dataset.id;
+            document.getElementById('walletName').value = btn.dataset.name;
+            document.getElementById('walletType').value = btn.dataset.type;
+            document.getElementById('walletInitial').value = btn.dataset.initial;
             document.getElementById('btnSubmit').innerText = 'Update';
         }
 
