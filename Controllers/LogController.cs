@@ -1,28 +1,83 @@
-﻿using DailyFinanceWeb.Models;
+﻿using DailyFinanceWeb.Data;
+using DailyFinanceWeb.Helpers;
+using DailyFinanceWeb.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System;
-using System.Collections.Generic;
-using System.Linq;
+using MySqlConnector;
 
 namespace DailyFinanceWeb.Controllers
 {
+    [Authorize]
     public class LogController : Controller
     {
-        public IActionResult Index(DateTime? filterDate, string? filterAction)
+        private static readonly string[] AllowedActions = { "Tambah", "Ubah", "Hapus" };
+
+        private readonly Db _db;
+
+        public LogController(Db db)
         {
-            var logs = new List<TransactionLogItemViewModel>
+            _db = db;
+        }
+
+        public async Task<IActionResult> Index(DateTime? filterDate, string? filterAction)
+        {
+            var logs = new List<TransactionLogItemViewModel>();
+
+            try
             {
-                new() { Id = 1, ChangedAt = DateTime.Now.AddHours(-1), Action = "Tambah", OldValue = "-", NewValue = "Pengeluaran | Makanan | Dompet Harian | Rp 25.000" },
-                new() { Id = 2, ChangedAt = DateTime.Now.AddDays(-1), Action = "Ubah", OldValue = "Pemasukan | Uang Saku | SeaBank | Rp 450.000", NewValue = "Pemasukan | Uang Saku | SeaBank | Rp 500.000" },
-                new() { Id = 3, ChangedAt = DateTime.Now.AddDays(-2), Action = "Hapus", OldValue = "Pengeluaran | Transportasi | Dompet Harian | Rp 15.000", NewValue = "-" }
-            };
+                await using var conn = _db.GetConnection();
+                await conn.OpenAsync();
 
-            if (filterDate.HasValue)
-                logs = logs.Where(x => x.ChangedAt.Date == filterDate.Value.Date).ToList();
-            if (!string.IsNullOrEmpty(filterAction))
-                logs = logs.Where(x => x.Action == filterAction).ToList();
+                string sql =
+                    "SELECT id, logged_at, action, old_value, new_value " +
+                    "FROM transaction_logs " +
+                    "WHERE user_id = @uid";
 
-            return View(new LogPageViewModel { FilterDate = filterDate, FilterAction = filterAction, Logs = logs });
+                await using var cmd = new MySqlCommand { Connection = conn };
+                cmd.Parameters.AddWithValue("@uid", User.GetUserId());
+
+                if (filterDate.HasValue)
+                {
+                    sql += " AND DATE(logged_at) = @date";
+                    cmd.Parameters.AddWithValue("@date", filterDate.Value.Date);
+                }
+
+                if (!string.IsNullOrEmpty(filterAction) && AllowedActions.Contains(filterAction))
+                {
+                    sql += " AND action = @action";
+                    cmd.Parameters.AddWithValue("@action", filterAction);
+                }
+
+                sql += " ORDER BY logged_at DESC, id DESC LIMIT 500";
+                cmd.CommandText = sql;
+
+                await using var reader = await cmd.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                {
+                    string oldValue = reader["old_value"]?.ToString() ?? "";
+                    string newValue = reader["new_value"]?.ToString() ?? "";
+
+                    logs.Add(new TransactionLogItemViewModel
+                    {
+                        Id = Convert.ToInt32(reader["id"]),
+                        ChangedAt = Convert.ToDateTime(reader["logged_at"]),
+                        Action = reader["action"].ToString() ?? "",
+                        OldValue = string.IsNullOrEmpty(oldValue) ? "-" : oldValue,
+                        NewValue = string.IsNullOrEmpty(newValue) ? "-" : newValue
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Gagal memuat riwayat transaksi: " + ex.Message;
+            }
+
+            return View(new LogPageViewModel
+            {
+                FilterDate = filterDate,
+                FilterAction = filterAction,
+                Logs = logs
+            });
         }
     }
 }
