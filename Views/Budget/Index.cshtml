@@ -60,9 +60,9 @@
                             <tr>
                                 <th class="ps-3">Periode</th>
                                 <th>Kategori</th>
-                                <th class="text-end">Terpakai / Batas</th>
+                                <th class="text-end text-nowrap">Terpakai / Batas</th>
                                 <th style="width: 28%;">Progres</th>
-                                <th class="text-center pe-3">Aksi</th>
+                                <th class="text-center pe-3 text-nowrap">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -79,9 +79,9 @@
                                     string barColor = b.Percentage > 100 ? "bg-danger" : (b.Percentage >= 80 ? "bg-warning text-dark" : "bg-success");
                                     string barWidth = Math.Min(100, b.Percentage).ToString("0.##", CultureInfo.InvariantCulture);
                                     <tr>
-                                        <td class="ps-3">@b.MonthYear</td>
+                                        <td class="ps-3 text-nowrap">@b.FormattedPeriod</td>
                                         <td class="fw-semibold">@b.CategoryName</td>
-                                        <td class="text-end small">
+                                        <td class="text-end small text-nowrap">
                                             <span class="fw-bold @(b.Percentage > 100 ? "text-danger" : "")">Rp @b.SpentAmount.ToString("N0", idCulture)</span>
                                             <br /><span class="text-muted">dari Rp @b.LimitAmount.ToString("N0", idCulture)</span>
                                         </td>
@@ -100,7 +100,7 @@
                                                 <small class="text-warning-emphasis">Mendekati batas</small>
                                             }
                                         </td>
-                                        <td class="text-center pe-3">
+                                        <td class="text-center pe-3 text-nowrap">
                                             <button type="button" class="btn btn-sm btn-outline-primary me-1"
                                                     data-id="@b.Id"
                                                     data-month="@b.MonthYear"

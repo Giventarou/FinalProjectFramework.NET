@@ -34,6 +34,7 @@ namespace DailyFinanceWeb.Controllers
 
                 vm.Wallets = await LoadWallets(conn);
                 vm.Goals = await LoadGoals(conn);
+                vm.Deposits = await LoadDeposits(conn);
             }
             catch (Exception ex)
             {
@@ -48,13 +49,14 @@ namespace DailyFinanceWeb.Controllers
         [HttpPost]
         public async Task<IActionResult> SaveGoal(SavingsPageViewModel model)
         {
-            if (string.IsNullOrWhiteSpace(model.Name) || model.TargetAmount <= 0)
+            if (string.IsNullOrWhiteSpace(model.Name) || (model.TargetAmount ?? 0) <= 0)
             {
                 TempData["Error"] = "Nama target wajib diisi dan nominal target harus lebih dari 0.";
                 return RedirectToAction("Index");
             }
 
             int userId = User.GetUserId();
+            decimal targetAmount = model.TargetAmount!.Value;
 
             try
             {
@@ -68,7 +70,7 @@ namespace DailyFinanceWeb.Controllers
                         "VALUES (@uid, @name, @target, @deadline)", conn);
                     cmd.Parameters.AddWithValue("@uid", userId);
                     cmd.Parameters.AddWithValue("@name", model.Name.Trim());
-                    cmd.Parameters.AddWithValue("@target", model.TargetAmount);
+                    cmd.Parameters.AddWithValue("@target", targetAmount);
                     cmd.Parameters.AddWithValue("@deadline",
                         model.Deadline.HasValue ? model.Deadline.Value.Date : DBNull.Value);
                     await cmd.ExecuteNonQueryAsync();
@@ -81,7 +83,7 @@ namespace DailyFinanceWeb.Controllers
                         "UPDATE savings_goals SET name = @name, target_amount = @target, deadline = @deadline " +
                         "WHERE id = @id AND user_id = @uid", conn);
                     cmd.Parameters.AddWithValue("@name", model.Name.Trim());
-                    cmd.Parameters.AddWithValue("@target", model.TargetAmount);
+                    cmd.Parameters.AddWithValue("@target", targetAmount);
                     cmd.Parameters.AddWithValue("@deadline",
                         model.Deadline.HasValue ? model.Deadline.Value.Date : DBNull.Value);
                     cmd.Parameters.AddWithValue("@id", model.Id);
@@ -116,13 +118,14 @@ namespace DailyFinanceWeb.Controllers
                 return RedirectToAction("Index");
             }
 
-            if (model.DepositAmount <= 0)
+            if ((model.DepositAmount ?? 0) <= 0)
             {
                 TempData["Error"] = "Nominal setoran harus lebih dari 0.";
                 return RedirectToAction("Index");
             }
 
             int userId = User.GetUserId();
+            decimal depositAmount = model.DepositAmount!.Value;
 
             try
             {
@@ -138,8 +141,6 @@ namespace DailyFinanceWeb.Controllers
                     return RedirectToAction("Index");
                 }
 
-                // Transaksi, tautan setoran, dan catatan riwayat disimpan sekaligus.
-                // Kalau salah satu gagal, semuanya dibatalkan.
                 await using var tx = await conn.BeginTransactionAsync();
 
                 int categoryId = await GetOrCreateSavingsCategory(conn, tx, userId);
@@ -154,7 +155,7 @@ namespace DailyFinanceWeb.Controllers
                     cmd.Parameters.AddWithValue("@uid", userId);
                     cmd.Parameters.AddWithValue("@wid", model.DepositWalletId);
                     cmd.Parameters.AddWithValue("@cid", categoryId);
-                    cmd.Parameters.AddWithValue("@amount", model.DepositAmount);
+                    cmd.Parameters.AddWithValue("@amount", depositAmount);
                     cmd.Parameters.AddWithValue("@note", note);
                     cmd.Parameters.AddWithValue("@date", today);
                     await cmd.ExecuteNonQueryAsync();
@@ -171,7 +172,6 @@ namespace DailyFinanceWeb.Controllers
                     await cmd.ExecuteNonQueryAsync();
                 }
 
-                // Saldo dompet tidak boleh minus
                 if (await GetBalance(conn, tx, model.DepositWalletId, userId) < 0)
                 {
                     await tx.RollbackAsync();
@@ -181,13 +181,13 @@ namespace DailyFinanceWeb.Controllers
 
                 string text = "Pengeluaran | " + walletName + " | " + SavingsCategoryName + " | " +
                               today.ToString("yyyy-MM-dd") + " | Rp " +
-                              model.DepositAmount.ToString("N0", IdCulture) + " | " + note;
+                              depositAmount.ToString("N0", IdCulture) + " | " + note;
 
                 await SaveLog(conn, tx, userId, "Tambah", trxId, null, text);
                 await tx.CommitAsync();
 
                 TempData["Success"] =
-                    $"Setoran Rp {model.DepositAmount.ToString("N0", IdCulture)} ke '{goalName}' berhasil.";
+                    $"Setoran Rp {depositAmount.ToString("N0", IdCulture)} ke '{goalName}' berhasil.";
             }
             catch (Exception ex)
             {
@@ -210,7 +210,6 @@ namespace DailyFinanceWeb.Controllers
                 await conn.OpenAsync();
                 await using var tx = await conn.BeginTransactionAsync();
 
-                // Cari transaksi-transaksi setoran milik target ini
                 var trxIds = new List<int>();
                 await using (var cmd = new MySqlCommand(
                     "SELECT transaction_id FROM savings_deposits WHERE goal_id = @gid AND user_id = @uid",
@@ -224,7 +223,6 @@ namespace DailyFinanceWeb.Controllers
                         trxIds.Add(Convert.ToInt32(reader["transaction_id"]));
                 }
 
-                // Hapus transaksinya satu per satu dan catat ke riwayat
                 foreach (int trxId in trxIds)
                 {
                     string? text = await ReadTransactionText(conn, tx, trxId, userId);
@@ -261,7 +259,6 @@ namespace DailyFinanceWeb.Controllers
 
         // ---------- Ambil data untuk halaman ----------
 
-        // Dompet beserta saldo saat ini (saldo awal + pemasukan - pengeluaran)
         private async Task<List<WalletItemViewModel>> LoadWallets(MySqlConnection conn)
         {
             var list = new List<WalletItemViewModel>();
@@ -297,7 +294,6 @@ namespace DailyFinanceWeb.Controllers
             return list;
         }
 
-        // Target tabungan. "Terkumpul" = jumlah semua transaksi setoran target itu.
         private async Task<List<SavingsGoalItemViewModel>> LoadGoals(MySqlConnection conn)
         {
             var list = new List<SavingsGoalItemViewModel>();
@@ -333,10 +329,40 @@ namespace DailyFinanceWeb.Controllers
             return list;
         }
 
+        private async Task<List<SavingsDepositItemViewModel>> LoadDeposits(MySqlConnection conn)
+        {
+            var list = new List<SavingsDepositItemViewModel>();
+
+            const string sql =
+                "SELECT d.id, t.trx_date, g.name AS goal_name, w.name AS wallet_name, t.amount " +
+                "FROM savings_deposits d " +
+                "JOIN savings_goals g ON g.id = d.goal_id " +
+                "JOIN transactions t ON t.id = d.transaction_id " +
+                "JOIN wallets w ON w.id = t.wallet_id " +
+                "WHERE d.user_id = @uid " +
+                "ORDER BY t.trx_date DESC, d.id DESC";
+
+            await using var cmd = new MySqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@uid", User.GetUserId());
+
+            await using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                list.Add(new SavingsDepositItemViewModel
+                {
+                    Id = Convert.ToInt32(reader["id"]),
+                    DepositDate = Convert.ToDateTime(reader["trx_date"]),
+                    GoalName = reader["goal_name"].ToString() ?? "",
+                    WalletName = reader["wallet_name"].ToString() ?? "",
+                    Amount = Convert.ToDecimal(reader["amount"])
+                });
+            }
+
+            return list;
+        }
+
         // ---------- Fungsi bantu database ----------
 
-        // Nama target atau dompet, sekaligus memastikan milik user ini.
-        // Nama tabel hanya diisi dari kode di atas (bukan dari input pengguna).
         private static async Task<string?> GetName(MySqlConnection conn, string table, int id, int userId)
         {
             await using var cmd = new MySqlCommand(
@@ -347,7 +373,6 @@ namespace DailyFinanceWeb.Controllers
             return result?.ToString();
         }
 
-        // Kategori "Tabungan" (Pengeluaran). Dibuat otomatis kalau belum ada.
         private static async Task<int> GetOrCreateSavingsCategory(
             MySqlConnection conn, MySqlTransaction tx, int userId)
         {
@@ -368,7 +393,6 @@ namespace DailyFinanceWeb.Controllers
             return Convert.ToInt32(await sel.ExecuteScalarAsync());
         }
 
-        // Saldo dompet saat ini = saldo awal + pemasukan - pengeluaran
         private static async Task<decimal> GetBalance(
             MySqlConnection conn, MySqlTransaction tx, int walletId, int userId)
         {
@@ -388,7 +412,6 @@ namespace DailyFinanceWeb.Controllers
             return result == null ? 0 : Convert.ToDecimal(result);
         }
 
-        // Satu transaksi sebagai teks ringkas, untuk disimpan di riwayat
         private static async Task<string?> ReadTransactionText(
             MySqlConnection conn, MySqlTransaction tx, int id, int userId)
         {

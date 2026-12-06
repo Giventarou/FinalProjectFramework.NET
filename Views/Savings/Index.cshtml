@@ -26,7 +26,7 @@
 
                     <div class="mb-3">
                         <label asp-for="TargetAmount" class="form-label">Nominal Target (Rp)</label>
-                        <input asp-for="TargetAmount" id="goalTarget" type="number" step="1" min="1" class="form-control" required />
+                        <input asp-for="TargetAmount" id="goalTarget" type="number" step="1" min="1" class="form-control" placeholder="Contoh: 5000000" required />
                     </div>
 
                     <div class="mb-3">
@@ -82,20 +82,24 @@
         </div>
     </div>
 
-    <!-- Kolom Kanan: Tabel Daftar Target Tabungan -->
+    <!-- Kolom Kanan: Tabel Daftar Target Tabungan & Riwayat Setoran -->
     <div class="col-lg-8">
-        <div class="card shadow-sm border-0">
+        <!-- Tabel Daftar Target -->
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-white fw-bold" style="color: var(--navy-dark);">
+                Daftar Target Tabungan
+            </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
                         <thead class="text-white" style="background-color: var(--navy-dark);">
                             <tr>
                                 <th class="ps-3">Target</th>
-                                <th class="text-end">Terkumpul / Target</th>
+                                <th class="text-end text-nowrap">Terkumpul / Target</th>
                                 <th style="width: 24%;">Progres</th>
-                                <th>Tenggat</th>
+                                <th class="text-nowrap">Tenggat</th>
                                 <th>Status</th>
-                                <th class="text-center pe-3">Aksi</th>
+                                <th class="text-center pe-3 text-nowrap">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -114,7 +118,7 @@
                                     string pct = g.Percentage.ToString("0", CultureInfo.InvariantCulture);
                                     <tr class="@rowClass">
                                         <td class="ps-3 fw-semibold">@g.Name</td>
-                                        <td class="text-end small">
+                                        <td class="text-end small text-nowrap">
                                             <span class="fw-bold">Rp @g.SavedAmount.ToString("N0", idCulture)</span>
                                             <br /><span class="text-muted">dari Rp @g.TargetAmount.ToString("N0", idCulture)</span>
                                         </td>
@@ -125,9 +129,9 @@
                                                 </div>
                                             </div>
                                         </td>
-                                        <td class="small">@(g.Deadline.HasValue ? g.Deadline.Value.ToString("dd/MM/yyyy") : "-")</td>
-                                        <td><span class="badge @badgeClass">@g.Status</span></td>
-                                        <td class="text-center pe-3">
+                                        <td class="small text-nowrap">@(g.Deadline.HasValue ? g.Deadline.Value.ToString("dd/MM/yyyy") : "-")</td>
+                                        <td class="text-nowrap"><span class="badge @badgeClass">@g.Status</span></td>
+                                        <td class="text-center pe-3 text-nowrap">
                                             <button type="button" class="btn btn-sm btn-outline-primary me-1"
                                                     data-id="@g.Id"
                                                     data-name="@g.Name"
@@ -142,6 +146,49 @@
                                                     Hapus
                                                 </button>
                                             </form>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabel Riwayat Setoran Tabungan -->
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white fw-bold" style="color: var(--navy-dark);">
+                Riwayat Setoran Tabungan
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="text-white" style="background-color: var(--navy-dark);">
+                            <tr>
+                                <th class="ps-3">Tanggal</th>
+                                <th>Target Tabungan</th>
+                                <th>Sumber Dompet</th>
+                                <th class="text-end pe-3">Nominal Setoran</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!Model.Deposits.Any())
+                            {
+                                <tr>
+                                    <td colspan="4" class="text-center text-muted py-4">Belum ada riwayat setoran tabungan.</td>
+                                </tr>
+                            }
+                            else
+                            {
+                                foreach (var d in Model.Deposits)
+                                {
+                                    <tr>
+                                        <td class="ps-3 text-nowrap">@d.DepositDate.ToString("dd/MM/yyyy")</td>
+                                        <td class="fw-semibold">@d.GoalName</td>
+                                        <td>@d.WalletName</td>
+                                        <td class="text-end pe-3 fw-bold text-success text-nowrap">
+                                            + Rp @d.Amount.ToString("N0", idCulture)
                                         </td>
                                     </tr>
                                 }

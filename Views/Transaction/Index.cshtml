@@ -53,7 +53,7 @@
 
                     <div class="mb-3">
                         <label asp-for="Amount" class="form-label">Nominal (Rp)</label>
-                        <input asp-for="Amount" id="txAmount" type="number" step="1" min="1" class="form-control" placeholder="Contoh: 25000" required />
+                        <input asp-for="Amount" id="txAmount" type="number" step="1" min="1" class="form-control" value="@(Model.Amount > 0 ? Model.Amount.ToString("0.##", CultureInfo.InvariantCulture) : "")" placeholder="Contoh: 25000" required />
                         <span asp-validation-for="Amount" class="text-danger small"></span>
                     </div>
 
@@ -153,17 +153,17 @@
                                 {
                                     bool isIncome = t.Type == "Pemasukan";
                                     <tr>
-                                        <td class="ps-3">@t.TransactionDate.ToString("dd/MM/yyyy")</td>
-                                        <td>@t.WalletName</td>
-                                        <td>
+                                        <td class="ps-3 text-nowrap">@t.TransactionDate.ToString("dd/MM/yyyy")</td>
+                                        <td class="text-nowrap">@t.WalletName</td>
+                                        <td class="text-nowrap">
                                             <span class="badge @(isIncome ? "bg-success" : "bg-danger") me-1">@t.Type</span>
                                             @t.CategoryName
                                         </td>
                                         <td class="text-muted small">@(string.IsNullOrEmpty(t.Description) ? "-" : t.Description)</td>
-                                        <td class="text-end fw-bold @(isIncome ? "text-success" : "text-danger")">
+                                        <td class="text-end fw-bold text-nowrap @(isIncome ? "text-success" : "text-danger")">
                                             @(isIncome ? "+" : "-") Rp @t.Amount.ToString("N0", idCulture)
                                         </td>
-                                        <td class="text-center pe-3">
+                                        <td class="text-center pe-3 text-nowrap">
                                             <button type="button" class="btn btn-sm btn-outline-primary me-1"
                                                     data-id="@t.Id"
                                                     data-date="@t.TransactionDate.ToString("yyyy-MM-dd")"
@@ -236,6 +236,6 @@
             document.getElementById('btnTxSubmit').innerText = 'Simpan';
         }
 
-        filterCategoriesByType
+        filterCategoriesByType();
     </script>
 }

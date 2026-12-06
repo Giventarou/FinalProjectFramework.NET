@@ -65,9 +65,20 @@
     </div>
 </div>
 
-<div class="row g-4">
-    <!-- Grafik Pengeluaran per Kategori -->
-    <div class="col-lg-5">
+<!-- Baris Dua Grafik: Pemasukan vs Pengeluaran & Pengeluaran per Kategori -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white fw-bold" style="color: var(--navy-dark);">
+                Perbandingan Pemasukan vs Pengeluaran (@Model.PeriodType)
+            </div>
+            <div class="card-body">
+                <canvas id="incomeExpenseBarChart" height="150"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
         <div class="card border-0 shadow-sm h-100">
             <div class="card-header bg-white fw-bold" style="color: var(--navy-dark);">
                 Proporsi Pengeluaran per Kategori
@@ -79,57 +90,57 @@
                 }
                 else
                 {
-                    <canvas id="expensePieChart" style="max-height: 280px;"></canvas>
+                    <div style="width: 100%; max-width: 260px;">
+                        <canvas id="expensePieChart"></canvas>
+                    </div>
                 }
             </div>
         </div>
     </div>
+</div>
 
-    <!-- Tabel Detail Transaksi -->
-    <div class="col-lg-7">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-white fw-bold" style="color: var(--navy-dark);">
-                Rincian Transaksi Periode Ini
-            </div>
-            <div class="card-body p-0">
-                <div class="table-responsive">
-                    <table id="reportTable" class="table table-sm table-hover align-middle mb-0">
-                        <thead class="text-white" style="background-color: var(--navy-dark);">
+<!-- Tabel Detail Transaksi -->
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white fw-bold" style="color: var(--navy-dark);">
+        Rincian Transaksi Periode Ini
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table id="reportTable" class="table table-sm table-hover align-middle mb-0">
+                <thead class="text-white" style="background-color: var(--navy-dark);">
+                    <tr>
+                        <th class="ps-3">Tanggal</th>
+                        <th>Jenis</th>
+                        <th>Kategori</th>
+                        <th>Dompet</th>
+                        <th class="text-end pe-3">Nominal</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Transactions.Any())
+                    {
+                        <tr>
+                            <td colspan="5" class="text-center text-muted py-4">Tidak ada transaksi di periode ini.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var t in Model.Transactions)
+                        {
+                            bool isIncome = t.Type == "Pemasukan";
                             <tr>
-                                <th class="ps-3">Tanggal</th>
-                                <th>Jenis</th>
-                                <th>Kategori</th>
-                                <th>Dompet</th>
-                                <th class="text-end pe-3">Nominal</th>
+                                <td class="ps-3 text-nowrap">@t.TransactionDate.ToString("dd/MM/yyyy")</td>
+                                <td class="text-nowrap">@t.Type</td>
+                                <td class="text-nowrap">@t.CategoryName</td>
+                                <td class="text-nowrap">@t.WalletName</td>
+                                <td class="text-end pe-3 fw-semibold text-nowrap @(isIncome ? "text-success" : "text-danger")">
+                                    @(isIncome ? "+" : "-") Rp @t.Amount.ToString("N0", idCulture)
+                                </td>
                             </tr>
-                        </thead>
-                        <tbody>
-                            @if (!Model.Transactions.Any())
-                            {
-                                <tr>
-                                    <td colspan="5" class="text-center text-muted py-4">Tidak ada transaksi di periode ini.</td>
-                                </tr>
-                            }
-                            else
-                            {
-                                foreach (var t in Model.Transactions)
-                                {
-                                    bool isIncome = t.Type == "Pemasukan";
-                                    <tr>
-                                        <td class="ps-3">@t.TransactionDate.ToString("dd/MM/yyyy")</td>
-                                        <td>@t.Type</td>
-                                        <td>@t.CategoryName</td>
-                                        <td>@t.WalletName</td>
-                                        <td class="text-end pe-3 fw-semibold @(isIncome ? "text-success" : "text-danger")">
-                                            @(isIncome ? "+" : "-") Rp @t.Amount.ToString("N0", idCulture)
-                                        </td>
-                                    </tr>
-                                }
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+                        }
+                    }
+                </tbody>
+            </table>
         </div>
     </div>
 </div>
@@ -140,7 +151,6 @@
         function applyPeriodPreset() {
             const type = document.getElementById('periodType').value;
             const today = new Date();
-            // Format tanggal lokal (yyyy-MM-dd), supaya tidak mundur sehari karena zona waktu
             const fmt = d => d.toLocaleDateString('en-CA');
             let start = new Date(today);
 
@@ -168,6 +178,28 @@
             link.click();
         }
 
+        // Grafik Pemasukan vs Pengeluaran
+        new Chart(document.getElementById('incomeExpenseBarChart'), {
+            type: 'bar',
+            data: {
+                labels: ['Total Pemasukan', 'Total Pengeluaran'],
+                datasets: [{
+                    label: 'Nominal (Rp)',
+                    data: [@Model.TotalIncome.ToString(CultureInfo.InvariantCulture), @Model.TotalExpense.ToString(CultureInfo.InvariantCulture)],
+                    backgroundColor: ['#198754', '#dc3545'],
+                    barThickness: 65
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { beginAtZero: true, grace: '15%' }
+                }
+            }
+        });
+
+        // Grafik Donat Pengeluaran per Kategori
         const pieCanvas = document.getElementById('expensePieChart');
         if (pieCanvas) {
             const labels = @Html.Raw(JsonSerializer.Serialize(Model.ExpenseByCategory.Select(x => x.CategoryName)));
@@ -182,7 +214,10 @@
                         backgroundColor: ['#0066cc', '#dc3545', '#ffc107', '#198754', '#6f42c1', '#fd7e14']
                     }]
                 },
-                options: { responsive: true }
+                options: {
+                    responsive: true,
+                    plugins: { legend: { position: 'bottom' } }
+                }
             });
         }
     </script>
